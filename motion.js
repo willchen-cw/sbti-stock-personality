@@ -20,6 +20,7 @@ const stories = [
 ];
 let activeStory;
 const noMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (!noMotion() && !navigator.connection?.saveData) studio().catch(() => {});
 function stopStory() {
   if (!activeStory) return;
   const { dialog, frame, deadline } = activeStory;
@@ -73,11 +74,19 @@ function playStory(p) {
   dialog.oncancel = stopStory;
   const caption = dialog.querySelector('.caption');
   const ready = (img) => (img.decode ? img.decode() : Promise.reject());
-  Promise.all([studio(), ready(still)])
-    .then(([lib]) => {
+  studio().then(lib=>{
+    if(activeStory!==job)return;
+    try{
+      const viewer=lib.create(p.id,Math.min(720, Math.ceil(dialog.clientWidth * devicePixelRatio)));
+      viewer.frame(0);
+      dialog.viewer=viewer;
+    }catch{
+      // Keep the public card and its stage usable without WebGL.
+    }
+  }).catch(()=>{});
+  ready(still)
+    .then(() => {
       if (activeStory !== job) return;
-      dialog.viewer = lib.create(p.id, Math.min(720, Math.ceil(dialog.clientWidth * devicePixelRatio)));
-      dialog.viewer.frame(0);
       c.canvas.style.background = 'none';
       clearTimeout(job.deadline);
       const start = performance.now();
@@ -312,7 +321,7 @@ function paintStory(c, scene, t, s, viewer, still) {
   c.globalAlpha = Math.min(1, s * 4);
   const size = 339;
   y += Math.max(0, 1 - s * 2) * 54;
-  c.drawImage(s < 3.72 ? viewer.frame(s) : still, x - size / 2, y + 11, size, size);
+  c.drawImage(viewer && s < 3.72 ? viewer.frame(s) : still, x - size / 2, y + 11, size, size);
   if (t > 0.48 && t < 0.85) {
     const r = (t - 0.48) / 0.37;
     c.globalAlpha = 1 - r;
