@@ -89,15 +89,17 @@ const suits = [
   'F8D190',
   '7059AE',
 ];
-function toy(i) {
+function toy(i, t=0) {
   root = group = new T.Group();
+  const reach=Math.sin(t*Math.PI), step=Math.sin(t*6*Math.PI)*reach;
+  const rush=[1,9,10,13].includes(i)?step:0;
   const c = fur[i - 1],
     shirt = suits[i - 1],
     side = [-1, 1],
     finance = [1, 4, 10, 13].includes(i);
   // Feet, jacket, lapels and pockets
   for (const s of side) {
-    ball(finance ? ink : c, s * 0.32, 0.19, 0.1, 0.285, 0.19, 0.365);
+    ball(finance ? ink : c, s * 0.32, 0.19+Math.max(0,s*rush*.28), 0.1+s*rush*.29, 0.285, 0.19, 0.365,rush*.5);
     ball(finance ? navy : shirt, s * 0.3, 0.4, 0, 0.257, 0.27, 0.27);
   }
   ball(shirt, 0, 0.83, 0, 0.655, 0.74, 0.51);
@@ -137,8 +139,9 @@ function toy(i) {
     }
     for (const s of side) {
       if ([6, 8, 9, 12, 15, 3, 11, 14].includes(i)) {
-        const y = i === 14 ? 0.49 : 0.646;
-        ball(c, s * 0.766, y, -0.077, 0.28, i === 14 ? 0.404 : 0.31, 0.198, -s * 0.75);
+        const y = i === 14 ? 0.49+reach*.27 : 0.646;
+        const earTilt=i===14?.75-reach*.63:.75;
+        ball(c, s * 0.766, y, -0.077, 0.28, i === 14 ? 0.404 : 0.31, 0.198, -s * earTilt);
         ball(
           [6, 14, 3].includes(i) ? pink : '85452D',
           s * 0.786,
@@ -147,7 +150,7 @@ function toy(i) {
           0.156,
           i === 14 ? 0.28 : 0.172,
           0.078,
-          -s * 0.75,
+          -s * earTilt,
         );
       }
       if (i === 1 || i === 2) {
@@ -184,7 +187,7 @@ function toy(i) {
     const z = i === 10 ? 0.847 : i === 16 ? 0.88 : i === 2 ? 0.84 : 0.786;
     for (const s of side) {
       const x = s * 0.367;
-      if (i === 15 || i === 6) {
+      if (i === 15 || i === 6 || (t>.71 && t<.83)) {
         line(ink, 0.035, [x - 0.095, -0.081, z], [x, -0.015, z + 0.02], [x + 0.095, -0.081, z]);
       } else {
         ball('211F2B', x, -0.052, z, 0.102, 0.145, 0.071);
@@ -226,12 +229,17 @@ function toy(i) {
       ball('FF7466', 0, -0.355, z + 0.033, 0.104, 0.055, 0.014);
     } else line(ink, 0.024, [-0.117, -0.273, z + 0.015], [0, -0.342, z + 0.012], [0.117, -0.273, z + 0.015]);
   });
-  head.rotation.y = i === 10 ? -0.04 : 0.02;
+  const swivel=[0,-.55,.14,.41,.32,.68,.16,.32,.28,.46,.64,.38,-.18,.36,.58,-.22,.4][i];
+  head.rotation.y = (i === 10 ? -0.04 : 0.02) + swivel*(i===5||i===14?Math.sin(2*Math.PI*t):reach);
+  head.rotation.x=reach*([5,9,11,14].includes(i)?-.14:.28);
+  head.rotation.z+=.12*step;
+  head.position.y+=.06*reach;
+  const hands=[];
   for (const s of side) {
     const up = (i === 10 && s === 1) || (i === 1 && s === -1);
     ball(shirt, s * 0.61, 0.976, 0.121, 0.201, 0.351, 0.226, up ? -s * 0.97 : s * 0.46);
     if (i !== 10 || s > 0)
-      ball(
+      hands.push(ball(
         i === 12 ? '9CE1FF' : c,
         s * (up ? 0.863 : 0.659),
         up ? 1.13 : 0.751,
@@ -239,8 +247,9 @@ function toy(i) {
         0.199,
         0.209,
         0.197,
-      );
+      ));
   }
+  const startProps=root.children.length;
   const prop = (f, x = 0.49, y = 0.812, r = -0.16) => local(x, y, 0.671, r, f);
   if (i === 10) {
     prop(
@@ -344,6 +353,37 @@ function toy(i) {
       ball(gold, -0.149, 0.185, 0.104, 0.074);
     });
   }
+  if(t){
+    const props=new T.Group();
+    props.position.set(i===1?-.8:i===5||i===12?0:.48,.85,.65);
+    root.add(props);
+    for(const m of root.children.slice(startProps,-1)){
+      if(i===10&&m.isMesh)continue;
+      m.position.sub(props.position);
+      props.add(m);
+    }
+    const [dx,dy,dz,tilt]=[
+      [],[.32,.22,.45,.61],[-.14,.42,.32,.28],[-.27,1.1,.57,.46],
+      [-.28,.4,.35,-.8],[0,1.08,.57,0],[-.44,.34,.35,.47],
+      [-.35,.32,.19,.16],[.35,.46,.14,-.36],[-.51,-.65,-.2,-1.11],
+      [.25,.34,.1,.22],[-.19,.31,.13,.24], [0,.37,.26,-.08],
+      [.21,.33,.23,-.24],[.18,0,.12,.46],[-.35,.71,.44,.22],[-.14,.54,.32,.23]
+    ][i];
+    props.position.addScaledVector(V(dx,dy,dz),reach);
+    props.rotation.z=tilt*reach+(i===14?.5*step:0);
+    if(i===6||i===4)props.rotation.y=t*2*Math.PI;
+    if(i===7)props.children.slice(2).forEach(m=>{m.scale.multiplyScalar(1+.37*reach);m.position.y+=.11*reach});
+    if(i===12)props.children.slice(-2).forEach(m=>m.scale.setScalar(1+.47*reach));
+    if(i===2||i===16)props.scale.x+=.39*reach;
+    for(const hand of hands){
+      const s=Math.sign(hand.position.x);
+      if((s===1&&i!==1)||(s===-1&&[1,4,5,6,12].includes(i))){
+        hand.position.addScaledVector(V(dx*.5,dy*.62,dz+.19),reach);
+      }else if(i===8||i===13||i===2){
+        hand.position.addScaledVector(V(-.38,.96,.29),reach);
+      }else hand.position.y+=rush*s*.22;
+    }
+  }
   return root;
 }
 
@@ -432,10 +472,10 @@ async function draw(model, yaw, size, path) {
     buf[j * 4 + 2] = clamp((c & 255) * shade + add + 7 * (1 - light));
     buf[j * 4 + 3] = 255;
   }
-  await sharp(buf, { raw: { width: n, height: n, channels: 4 } })
+  const out=sharp(buf, { raw: { width: n, height: n, channels: 4 } })
     .resize(size)
-    .webp({ quality: 91, alphaQuality: 95 })
-    .toFile(path);
+    .webp({ quality: 91, alphaQuality: 95 });
+  return path?out.toFile(path):out.png().toBuffer();
 }
 (async () => {
   RoundedBoxGeometry = (
@@ -444,6 +484,19 @@ async function draw(model, yaw, size, path) {
   fs.mkdirSync('art', { recursive: true });
   const ids = process.argv.slice(2).map(Number);
   for (const i of ids.length ? ids : Array.from({ length: 16 }, (_, i) => i + 1)) {
+    if(process.env.POSES){
+      const size=384,frames=[];
+      for(let k=0;k<24;k++){
+        const t=k/23;
+        const yaw=i===7?.3:i===12?-.3:i===10?-.105:i%2?.217:-.217;
+        const input=await draw(toy(i,t),yaw+.21*Math.sin(t*Math.PI*2),size);
+        frames.push({input,left:k%6*size,top:Math.floor(k/6)*size});
+      }
+      fs.mkdirSync('art/motion',{recursive:true});
+      await sharp({create:{width:size*6,height:size*4,channels:4,background:'#00000000'}})
+        .composite(frames).webp({quality:86}).toFile(`art/motion/${i}.webp`);
+      continue;
+    }
     const model = toy(i);
     await draw(
       model,

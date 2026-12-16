@@ -3,6 +3,7 @@ const app = $('#app'),
   modal = $('#dialog');
 const STORAGE = 'guge-v21';
 const site = 'https://willchen-cw.github.io/sbti-stock-personality/';
+const brand = $('.logo').textContent.trim();
 const number = (n) => String(n).padStart(3, '0');
 const paths = {
   arrow: 'M4 12h16m-7-7 7 7-7 7',
@@ -71,18 +72,21 @@ function popup(html) {
   if (!modal.open) modal.showModal();
   modal.scrollTop = 0;
 }
-const fresh = () => ({ draft: null, last: null, owned: [], earned: [], feedback: null });
+const fresh = () => ({ draft: null, last: null, history: [], owned: [], earned: [], feedback: null });
 let data = fresh(),
   memoryOnly = false;
+const validReport = (d) => complete(d) && /^\d{4}-\d{2}-\d{2}$/.test(d.date);
+const versioned = (d) => ({ bankVersion: '2.1', ruleVersion, ...d });
 try {
   const saved = JSON.parse(localStorage.getItem(STORAGE));
   if (saved) {
     if (Array.isArray(saved.owned)) data.owned = saved.owned.filter((i) => people[i - 1]?.id === i);
     if (Array.isArray(saved.earned))
       data.earned = saved.earned.filter((name) => awards.some((a) => a[1] === name));
-    if (complete(saved.last) && /^\d{4}-\d{2}-\d{2}$/.test(saved.last.date)) data.last = saved.last;
-    if (valid(saved.draft)) data.draft = saved.draft;
-    if ((saved.last && !data.last) || (saved.draft && !data.draft)) toast('题库版本变化，旧答卷无法恢复');
+    if (validReport(saved.last)) data.last = versioned(saved.last);
+    if (Array.isArray(saved.history)) data.history = saved.history.filter(validReport).map(versioned);
+    if (valid(saved.draft)) data.draft = versioned(saved.draft);
+    if ((saved.last && !data.last) || (saved.draft && !data.draft)) toast('答卷版本不兼容，请重新开始测试');
     data.feedback = saved.feedback;
   }
 } catch {
@@ -97,7 +101,10 @@ function save() {
   }
 }
 let page = '',
-  timer;
+  firstVisit = true,
+  reveal = false,
+  currentReport = null,
+  currentResult = null;
 function go(route) {
   modal.close();
   if (location.hash === '#' + route) render();
@@ -144,8 +151,8 @@ function gallery(mine) {
   const list = mine ? data.owned.map((id) => people[id - 1]) : people;
   return `<section class="wrap collection"><h1>${mine ? '我的收藏' : '股市人格图鉴'}</h1>
     <div class="sectionHead"><p>${mine ? '完成测试后，专属角色卡会自动收藏在这台设备。' : '选择角色，看看它的交易习惯和专属徽章。'}</p>
-    <a href="#${mine ? 'gallery' : 'mine'}">${mine ? '查看图鉴' : `已获得 ${data.owned.length} / 16`}${icon('next')}</a></div>
-    ${mine && data.last ? btn('report', '查看上次报告 ' + icon('next'), 'textBtn') : ''}
+    <a href="#${mine ? 'gallery' : 'mine'}">${mine ? '查看图鉴' : `本机已获得 ${data.owned.length} / 16`}${icon('next')}</a></div>
+    ${mine && data.last ? `<div class="row">${btn('report', '查看上次报告 ' + icon('next'), 'textBtn')}${data.history.length ? btn('history', '历史报告') : ''}</div>` : ''}
     ${list.length ? cards(list) : `<div class="empty panel">${pic(people[9])}<h2>还没有获得角色卡</h2>${btn(data.draft ? 'resume' : 'start', data.draft ? '继续测试' : '开始测试', 'primary')}</div>`}
     ${
       mine
@@ -158,10 +165,12 @@ function gallery(mine) {
 function profile(p) {
   popup(`<div class="portrait" style="--tint:${p.tint}">${pic(p)}
     <div class="views">${['展示', '正面', '侧面', '背面'].map((label, i) => btn('rotate', label, '', `data-id="${p.id}" data-view="${i}" aria-pressed="${!i}"`)).join('')}</div></div>
-    <div class="bio"><small>NO.${number(p.id)}　·　经典款　·　${data.owned.includes(p.id) ? '已获得' : '未获得'}</small>
+    <div class="bio"><small>NO.${number(p.id)}　·　经典款　·　${data.owned.includes(p.id) ? '本机已获得' : '未获得'}</small>
     <div class="sectionHead"><h2>${p.name}</h2>${badge(p)}</div>
     <b>“${p.quote}”</b><p>${p.description}</p>${traits(p)}
+    ${btn('play', icon('repeat') + '重新播放', 'textBtn', `data-id="${p.id}"`)}
     ${btn(data.draft ? 'resume' : 'start', data.draft ? '继续我的测试' : '测测我的股格', 'primary wide')}</div>`);
+  if (window.playStory) playStory(p);
 }
 function traits(p) {
   return `<dl>${[
@@ -187,12 +196,12 @@ function setup(d) {
       )
       .join('')}</div>
     ${btn('begin', '进入测试 ' + icon('arrow'), 'primary wide', d.ideal === null ? 'disabled' : '')}</div>
-    <p class="note">从 48 道题中抽取 24 道，每轮题目和选项顺序都会打乱。</p></section>`;
+    <p class="note">从 48 道题中抽取 24 道，每题的选项独立打乱。</p></section>`;
 }
 const count = (d) => d.rows.filter((r) => r.answer !== null).length;
 function quiz(d) {
   const r = d.rows[d.current],
-    q = questions[r.id],
+    q = questionFor(d, r.id),
     n = count(d);
   return `<section class="shell quiz"><div class="sectionHead">
     <b>第 ${d.current + 1} 题 <small>/ 共 ${LENGTH} 题</small></b>
@@ -225,6 +234,7 @@ function sheet() {
     ${missing.length ? btn('jump', '去补答', 'primary wide', `data-id="${missing[0] - 1}"`) : btn('submit', '确认提交', 'primary wide')}</section>`);
 }
 function radar(metrics) {
+  if (metrics.some(([, v]) => v === null)) return '<p>本次线索较少，可展开查看各项数据。</p>';
   const pos = (i, r) => [170 + r * Math.sin((i * Math.PI * 2) / 9), 157 - r * Math.cos((i * Math.PI * 2) / 9)];
   const polygon = (f) => `<polygon points="${metrics.map((m, i) => pos(i, f(m)).join(',')).join(' ')}"/>`;
   return `<svg class="radar" viewBox="0 0 340 315" role="img" aria-label="九项行为倾向雷达图">
@@ -240,42 +250,51 @@ function radar(metrics) {
       .join('')}</svg>`;
 }
 function report() {
-  const result = evaluateForm(data.last);
+  const result = (currentResult ||= evaluateForm(currentReport));
   const { person: p, medals, metrics, comparison, dimensions, evidence } = result;
   return `<section class="wrap report">
    <div class="sectionHead"><h2>我的股格报告</h2>${btn('restart', icon('repeat') + ' 再测一次', 'textBtn')}</div>
    <article class="resultHero panel" style="--tint:${p.tint}">
-     <div class="resultArt">${pic(p)}</div><div class="resultText">
-     <small>NO.${number(p.id)}　·　经典款　/　${data.last.date}</small>
-     <h1>${p.name}</h1><strong>${p.summary}</strong><p>“${p.quote}”</p>
-     <div class="row">${btn('poster', icon('save') + '保存角色卡', 'primary')}${btn('invite', icon('share') + '邀请朋友')}</div>
+     <div class="resultArt">${btn('react', pic(p), 'touchToy', 'aria-label="和角色互动"')}</div><div class="resultText">
+     <small>NO.${number(p.id)}　·　经典款　/　${currentReport.date}</small>
+     <div class="row"><h1>${p.name}</h1>${badge(p)}</div><strong>${p.summary}</strong><p>“${p.quote}”</p>
+     <div class="row">${btn('poster', icon('save') + '保存角色卡', 'primary')}${btn('share', icon('share') + '分享角色卡')}</div>
+     <div class="row more">${btn('play', icon('repeat') + '重新播放', 'textBtn', `data-id="${p.id}"`)}${btn('invite', '邀请朋友测试', 'textBtn')}</div>
      </div>
    </article>
    <p class="note">${$('footer span').textContent}</p>
-   <div class="reportGrid"><article class="panel"><h2>为什么是${p.name}？</h2><p>${p.description}</p>
-     ${evidence.map((e) => `<div class="evidence"><small>第 ${e.index + 1} 题　${e.q.context.split('/ ')[1]}</small><p>“${e.opt.text}”</p><b>你倾向于${e.why}</b></div>`).join('')}
-     <h3>你猜自己是${ideals[data.last.ideal][0]}</h3><p>${comparison}</p></article>
+    <div class="reportGrid"><article class="panel"><h2>为什么是我？</h2><p>${p.description}</p>
+      ${evidence.map((e) => `<button class="evidence" data-act="react" data-question="${e.id}" data-option="${e.answer}"><small>第 ${e.index + 1} 题　${e.q.context.split('/ ')[1]}</small><span>${e.q.text}</span><b>“${e.opt.text}”</b><span>${e.why}</span></button>`).join('') || '<p>本次线索较少</p>'}
+      <small>题库 ${currentReport.bankVersion} · 评分规则 ${currentReport.ruleVersion}</small>
+      <details open><summary>我以为的自己 · ${ideals[currentReport.ideal][0]}</summary><p>本次作答的我 · ${p.name}</p><p>${comparison}</p></details></article>
      <article class="panel"><h2>行为倾向</h2>${radar(metrics)}
      <small>百分比反映这次答题的倾向，与收益和人群排名无关。</small>
      <details><summary>查看九项行为数据</summary>
-       ${metrics.map(([k, v]) => `<div class="metric">${k}<strong>${v}%</strong></div>`).join('')}
+        ${metrics.map(([k, v]) => `<div class="metric">${k}<strong>${v === null ? '本次线索较少' : v + '%'}</strong></div>`).join('')}
      </details>
      <details><summary>查看四维分类依据 · ${p.code}</summary>
-       ${dimensions.map(({ left, right, percent }) => `<p>${left} ${100 - percent}%　/　${right} ${percent}%${percent === 50 ? '（均衡）' : ''}</p>`).join('')}
+        ${dimensions.map(({ left, right, percent }) => (percent === null ? `<p>${left} / ${right} 本次线索较少</p>` : `<p>${left} ${100 - percent}%　/　${right} ${percent}%${percent === 50 ? '（均衡）' : ''}</p>`)).join('')}
        <small>得分按每侧可得分校准。平分时参考该维度权重最高的情境选择。</small>
      </details></article>
      <article class="panel"><h2>交易习惯小结</h2>${traits(p)}</article>
      <article class="panel"><h2>专属徽章与成就</h2><div class="tokens">${badge(p)}
-      ${medals.map((m) => `<span class="unlocked">${icon('star')}${m}</span>`).join('')}</div><p>已收藏 ${data.owned.length} / 16 款</p>
+      ${medals.map((m) => `<span class="unlocked">${icon('star')}${m}</span>`).join('')}</div><p>本机已收藏 ${data.owned.length} / 16 款</p>
      <a class="textBtn" href="#gallery">查看其他人格 ${icon('next')}</a></article>
-   </div><div class="rating"><b>这份报告像你吗？</b>${['像我', '部分像我', '不太像我'].map((t, i) => btn('rate', t, 'minor', `data-id="${i}" aria-pressed="${i === data.feedback}"`)).join('')}</div>
+    </div>${currentReport === data.last ? `<div class="rating"><b>这份报告像你吗？</b>${['像我', '部分像我', '不太像我'].map((t, i) => btn('rate', t, 'minor', `data-id="${i}" aria-pressed="${i === data.feedback}"`)).join('')}</div>` : ''}
   </section>`;
 }
 function render() {
-  clearTimeout(timer);
+  if (window.stopStory) stopStory();
   modal.close();
   const d = data.draft;
   page = location.hash.slice(1) || 'home';
+  const past = page.match(/^report-(\d+)$/);
+  const target = past ? data.history[Number(past[1])] : data.last;
+  if (past && target) page = 'result';
+  if (currentReport !== target) {
+    currentReport = target;
+    currentResult = null;
+  }
   if ((page === 'quiz' || page === 'setup') && !d) page = data.last ? 'result' : 'home';
   if (page === 'quiz' && d.ideal === null) page = 'setup';
   if (page === 'result' && !data.last) page = 'home';
@@ -292,6 +311,21 @@ function render() {
   app.innerHTML = screens[page]();
   app.focus({ preventScroll: true });
   window.scrollTo(0, 0);
+  document.title =
+    brand +
+    ' · ' +
+    {
+      home: '测测你的股格',
+      gallery: '人格图鉴',
+      mine: '我的收藏',
+      result: '我的股格报告',
+      quiz: '股市人格测试',
+      setup: '开始测试',
+    }[page];
+  if (page === 'home' && firstVisit) app.querySelector('.stage').classList.add('welcome');
+  if (page === 'result' && reveal && window.playStory) playStory(currentResult.person);
+  firstVisit = false;
+  reveal = false;
 }
 function start() {
   data.draft = newDraft();
@@ -326,9 +360,12 @@ function jump(id) {
   render();
 }
 function submit() {
+  if (!data.draft) return;
   if (!complete(data.draft)) return sheet();
-  const { person, medals } = evaluateForm(data.draft);
+  currentResult = evaluateForm(data.draft);
+  const { person, medals } = currentResult;
   const today = new Date();
+  if (data.last) data.history.push(data.last);
   data.last = {
     ...data.draft,
     date: [today.getFullYear(), today.getMonth() + 1, today.getDate()]
@@ -341,14 +378,15 @@ function submit() {
   data.earned = [...new Set([...data.earned, ...medals])];
   save();
   modal.close();
-  page = 'analyzing';
-  app.innerHTML = '<section class="shell busy"><h2>正在整理你的 24 个选择…</h2><progress></progress></section>';
-  timer = setTimeout(() => location.replace('#result'), 480);
+  currentReport = data.last;
+  reveal = true;
+  history.replaceState(null, '', '#result');
+  render();
 }
 function privacy() {
   popup(`<section class="sheet"><h2>本机数据与说明</h2>
     <p>股格研究所是一款娱乐自测。48 道题按情境组成 24 组，每组随机抽 1 道。每次提交后，依据你的选择生成行为报告。</p>
-    <p>无需登录。草稿、上次报告、收藏与反馈只保存在当前浏览器，直到你清除数据。更换设备或清理浏览器数据后无法恢复。分享链接不含你的答案。</p>
+    <p>无需登录。草稿、历次报告、收藏与反馈只保存在当前浏览器，直到你清除数据。更换设备或清理浏览器数据后无法恢复。角色链接只含公开编号和款式。</p>
     <p>本网站使用 GitHub Pages 提供静态资源，访问记录按 <a href="https://docs.github.com/zh/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener">GitHub 隐私声明</a>处理。调用系统分享时，你可以选择接收人和平台。</p>
     <p>${$('footer span').textContent}</p>${btn('clear', '清除本机记录')}</section>`);
 }
@@ -358,6 +396,26 @@ document.addEventListener('click', (e) => {
   const { act, id, view } = button.dataset;
   const i = Number(id);
   switch (act) {
+    case 'history':
+      popup(
+        `<div class="sheet"><h2>本机历史报告</h2>${data.history
+          .map((r, k) => btn('past', r.date + '　' + evaluateForm(r).person.name, 'minor wide', `data-id="${k}"`))
+          .reverse()
+          .join('')}</div>`,
+      );
+      break;
+    case 'past':
+      go('report-' + i);
+      break;
+    case 'play':
+      if (window.playStory) playStory(people[i - 1]);
+      break;
+    case 'react':
+      if (window.reactToy) reactToy(button);
+      break;
+    case 'share':
+      invite(currentResult.person);
+      break;
     case 'profile':
       profile(people[i - 1]);
       break;
@@ -443,20 +501,5 @@ document.addEventListener('keydown', (e) => {
     select('answer', data.draft.rows[data.draft.current].order[+e.key - 1]);
   }
 });
-document.addEventListener(
-  'error',
-  (e) => {
-    if (e.target.matches?.('img.toy')) {
-      const retry = document.createElement('button');
-      retry.textContent = '重新加载角色';
-      retry.onclick = () => {
-        retry.remove();
-        e.target.src = e.target.src;
-      };
-      e.target.after(retry);
-    }
-  },
-  true,
-);
 window.addEventListener('hashchange', render);
 render();

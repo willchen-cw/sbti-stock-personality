@@ -240,22 +240,26 @@ const shuffle = (arr) => {
   }
   return arr;
 };
+const bankVersion = '2.2',
+  ruleVersion = '2.1';
 function newDraft() {
   return {
+    bankVersion,
+    ruleVersion,
     ideal: null,
     current: 0,
-    rows: shuffle(
-      Array.from({ length: LENGTH }, (_, i) => ({
-        id: i + (Math.random() < 0.5 ? 0 : LENGTH),
-        order: shuffle([0, 1, 2, 3]),
-        answer: null,
-      })),
-    ),
+    rows: Array.from({ length: LENGTH }, (_, i) => ({
+      id: i + (Math.random() < 0.5 ? 0 : LENGTH),
+      order: shuffle([0, 1, 2, 3]),
+      answer: null,
+    })),
   };
 }
 function valid(d) {
   return (
     d &&
+    [undefined, '2.1', bankVersion].includes(d.bankVersion) &&
+    [undefined, ruleVersion].includes(d.ruleVersion) &&
     Array.isArray(d.rows) &&
     d.rows.length === LENGTH &&
     d.rows.every(
@@ -287,14 +291,14 @@ function evaluateForm(d) {
     tags = {};
   const rows = d.rows
     .map(({ id, answer }, index) => {
-      const q = questions[id],
+      const q = questionFor(d, id),
         opt = q.options[answer];
       for (const key of 'RFCALSDE') {
         max[key] = (max[key] || 0) + Math.max(...q.options.map((o) => o.scores[key] || 0));
         raw[key] = (raw[key] || 0) + (opt.scores[key] || 0);
       }
       opt.tags.forEach((k) => (tags[k] = (tags[k] || 0) + 1));
-      return { q, opt, index, pair: id % LENGTH };
+      return { q, opt, index, id, answer, pair: id % LENGTH };
     })
     .sort((a, b) => a.pair - b.pair);
   const dimensions = axes.map(([keys, left, right]) => {
@@ -305,7 +309,7 @@ function evaluateForm(d) {
       .map(({ opt: { scores: s } }) => (s[l] || 0) - (s[r] || 0))
       .reduce((v, k) => (Math.abs(k) > Math.abs(v) ? k : v), 0);
     const letter = (a - b || strongest) >= 0 ? l : r;
-    return { left, right, letter, percent: a + b ? Math.round((100 * b) / (a + b)) : 50 };
+    return { left, right, letter, percent: a + b ? Math.round((100 * b) / (a + b)) : null };
   });
   const code = dimensions.map((x) => x.letter).join('');
   const person = people.find((p) => p.code === code);
@@ -316,7 +320,7 @@ function evaluateForm(d) {
       slots ? slots.includes(pair + 1) : q.options.some((o) => keys.some((k) => o.tags.includes(k))),
     );
     const hits = eligible.filter(({ opt }) => keys.some((k) => opt.tags.includes(k))).length;
-    return [label, Math.round((100 * hits) / eligible.length)];
+    return [label, eligible.length >= 2 ? Math.round((100 * hits) / eligible.length) : null];
   };
   const [risk, term, mood] = dimensions.slice(1).map((a) => a.percent);
   const metrics = [
@@ -328,7 +332,7 @@ function evaluateForm(d) {
     frequency('消息依赖', ['rumor', 'forum'], [4, 8, 15, 18]),
     ['情绪波动', mood],
     frequency('独立判断', ['research', 'review', 'discipline'], [1, 3, 4, 8, 11, 15, 18, 22]),
-    ['长期倾向', 100 - term],
+    ['长期倾向', term === null ? null : 100 - term],
   ];
   const traits = {
     R: '核对信息',
@@ -340,6 +344,27 @@ function evaluateForm(d) {
     D: '遵守计划',
     E: '随行情调整',
   };
+  const reasons = {
+    chase: '行情加速会缩短你的观察时间，你更愿意先参与再观察。',
+    heavy: '看好一个机会时，你倾向于把更多资金集中在这次判断上。',
+    regret: '之前的价格或错过的机会，会影响你下一步的决定。',
+    research: '你愿意为核实信息多花一些时间，再做下一步判断。',
+    stop: '你会用提前设定的条件决定何时停下来。',
+    small: '你会通过缩小单次投入给后面的调整留出余地。',
+    trend: '你会把成交量和价格变化当作行动的确认信号。',
+    watch: '面对不确定性，你愿意等一等，即使可能错过这次机会。',
+    dip: '价格回落会提高你的参与意愿，你更关注成本的变化。',
+    review: '你会回看做决定的过程，也会检查判断依据是否需要修改。',
+    discipline: '短期行情发生变化时，你仍倾向于照原先的约定行动。',
+    forum: '你会主动参考其他人的解读，用来补充自己的观察。',
+    rumor: '熟人或外部消息会影响你的参与时机。',
+    screen: '你需要频繁查看行情，及时了解短时间内的变化。',
+    hold: '和迅速换方向相比，你更愿意再给原来的选择一些时间。',
+    hotspot: '你会关注资金和讨论热度的转移，寻找下一个活跃方向。',
+    panic: '价格波动会很快传到你的心情上，影响你愿意承担的风险。',
+    optimism: '一段顺利的表现容易让你对接下来的机会更有期待。',
+    revenge: '上一笔的结果会影响你对下一次机会的投入意愿。',
+  };
   const evidence = rows
     .map((row) => {
       const letters = [...code].filter((k) => row.opt.scores[k]);
@@ -347,15 +372,18 @@ function evaluateForm(d) {
       return {
         ...row,
         weight,
-        why: letters
-          .sort((a, b) => row.opt.scores[b] - row.opt.scores[a])
-          .map((k) => traits[k])
-          .slice(0, 2)
-          .join('、'),
+        why:
+          row.opt.tags.map((k) => reasons[k]).find(Boolean) ||
+          `这个选择体现了你倾向于${letters
+            .map((k) => traits[k])
+            .slice(0, 2)
+            .join('、')}。`,
       };
     })
+    .filter((e) => e.weight >= 3)
     .sort((a, b) => b.weight - a.weight)
-    .slice(0, 2);
+    .filter((e, i, items) => items.findIndex((a) => a.why === e.why) === i)
+    .slice(0, 3);
   const expected = [...ideals[d.ideal][2]];
   const mismatch = expected.find((k) => !code.includes(k));
   const different = dimensions.find((x, i) => axes[i][0].includes(mismatch));
