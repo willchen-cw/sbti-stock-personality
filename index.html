@@ -1,287 +1,38 @@
 <!doctype html>
 <html lang="zh-CN">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta
-      name="description"
-      content="24 道炒股情境题，测出你的隐藏股格：股神、韭菜，还是钻石手？"
-    />
-    <meta name="theme-color" content="#07100d" />
-    <title>股格测试 SBTI｜你在股市里究竟是个什么东西？</title>
-    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#f7f9fd" />
+    <title>股格研究所 · 测测你的股格</title>
+    <meta name="description" content="24 道真实炒股情境题，发现你的交易习惯和专属股市人格。" />
+    <link rel="icon" href="./favicon.svg" />
     <link rel="stylesheet" href="./style.css" />
+    <link rel="preload" as="image" href="./art/10.webp" />
+    <script defer src="./bank.js"></script>
+    <script defer src="./model.js"></script>
+    <script defer src="./app.js"></script>
+    <script defer src="./poster.js"></script>
   </head>
   <body>
-    <div class="market-tape" aria-hidden="true">
-      <div class="tape-track">
-        <span>上证指数 <b class="up">+1.68%</b></span>
-        <span>深证成指 <b class="up">+2.14%</b></span>
-        <span>韭菜浓度 <b class="down">87.35%</b></span>
-        <span>回本指数 <b class="up">+0.01%</b></span>
-        <span>今日心态 <b class="down">-9.99%</b></span>
-        <span>自选股 <b class="up">全线涨停*</b></span>
-        <span>上证指数 <b class="up">+1.68%</b></span>
-        <span>深证成指 <b class="up">+2.14%</b></span>
-        <span>韭菜浓度 <b class="down">87.35%</b></span>
-        <span>回本指数 <b class="up">+0.01%</b></span>
-        <span>今日心态 <b class="down">-9.99%</b></span>
-        <span>自选股 <b class="up">全线涨停*</b></span>
-      </div>
-    </div>
-
-    <header class="site-header">
-      <button class="brand" data-action="home">
-        <span class="brand-mark" aria-hidden="true">
-          <i></i><i></i><i></i><i></i>
-        </span>
-        <span>
-          <strong>SBTI</strong>
-          <small>股民行为类型指标</small>
-        </span>
-      </button>
-      <div class="header-status">
-        <span class="live-dot"></span>
-        <span>鉴定系统在线</span>
-        <span class="header-time" id="header-time">--:--:--</span>
+    <header>
+      <div class="wrap bar">
+        <a href="#home" class="logo"><img src="./favicon.svg" width="40" height="40" alt="" />股格研究所</a>
+        <nav aria-label="主导航">
+          <a href="#home">首页</a><a href="#gallery">人格图鉴</a>
+          <a href="#mine"
+            ><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 21V5q0-2 2-2h10q2 0 2 2v16l-7-5z" /></svg
+            >我的收藏</a
+          >
+        </nav>
       </div>
     </header>
-
-    <main id="app">
-      <section class="screen landing-screen active" data-screen="landing">
-        <div class="landing-grid">
-          <div class="hero-copy">
-            <div class="eyebrow"><span>CN</span> STOCK BEHAVIOR TYPE INDICATOR</div>
-            <h1>
-              测测你的
-              <span class="title-highlight">股格<span class="stamp">趣味测试</span></span>
-            </h1>
-            <p class="hero-lead">
-              你以为自己是巴菲特，<br />
-              也可能只是巴菲特的<span>流动性提供者。</span>
-            </p>
-            <div class="hero-actions">
-              <button class="primary-button" data-action="start">
-                <span>开始鉴定</span>
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M5 12h14M13 6l6 6-6 6" />
-                </svg>
-              </button>
-              <div class="test-meta">
-                <span>24 道灵魂拷问</span>
-                <span>约 3 分钟</span>
-                <span>无需登录</span>
-              </div>
-            </div>
-            <p class="risk-note">* 本测试不构成任何投资建议，但可能构成精神暴击</p>
-          </div>
-
-          <div class="hero-visual" aria-label="股民心理波动图">
-            <div class="terminal-card">
-              <div class="terminal-head">
-                <div>
-                  <span class="terminal-label">SBTI / LIVE</span>
-                  <strong>股民精神状态监测</strong>
-                </div>
-                <div class="terminal-dots"><i></i><i></i><i></i></div>
-              </div>
-              <div class="chart-wrap">
-                <div class="chart-grid"></div>
-                <svg class="hero-chart" viewBox="0 0 620 310" preserveAspectRatio="none">
-                  <defs>
-                    <linearGradient id="areaFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stop-color="#d5ff45" stop-opacity=".35" />
-                      <stop offset="100%" stop-color="#d5ff45" stop-opacity="0" />
-                    </linearGradient>
-                  </defs>
-                  <path
-                    class="area"
-                    d="M0,255 C40,250 48,214 85,220 S135,242 168,188 S220,158 245,182 S292,230 324,145 S375,198 410,120 S455,154 486,86 S540,40 620,28 L620,310 L0,310Z"
-                  />
-                  <path
-                    class="line"
-                    d="M0,255 C40,250 48,214 85,220 S135,242 168,188 S220,158 245,182 S292,230 324,145 S375,198 410,120 S455,154 486,86 S540,40 620,28"
-                  />
-                </svg>
-                <div class="chart-tags">
-                  <span style="left: 12%; top: 67%">尝试抄底</span>
-                  <span style="left: 41%; top: 50%">成功解套</span>
-                  <span style="left: 69%; top: 25%">开始膨胀</span>
-                  <span class="you-are-here" style="right: 2%; top: 5%">你在这里？</span>
-                </div>
-              </div>
-              <div class="terminal-stats">
-                <div><span>累计鉴定</span><strong>88,452</strong></div>
-                <div><span>韭菜检出率</span><strong class="accent">68.24%</strong></div>
-                <div><span>今日股神</span><strong>1,024</strong></div>
-              </div>
-            </div>
-            <div class="floating-card float-a">
-              <span>市场敏感度</span>
-              <strong>极高</strong>
-              <small>尤其擅长发现末班车</small>
-            </div>
-            <div class="floating-card float-b">
-              <span>回本概率</span>
-              <strong>99.9%</strong>
-              <small>理论上 · 长期来看</small>
-            </div>
-          </div>
-        </div>
-
-        <div class="type-preview">
-          <div class="section-title">
-            <div>
-              <span class="eyebrow">16 MARKET SPECIES</span>
-              <h2>股市物种图鉴</h2>
-            </div>
-            <p>每一种操作都有迹可循，<br />每一根韭菜都有专属姓名。</p>
-          </div>
-          <div class="type-cards">
-            <article class="type-card lime">
-              <span class="type-code">FASE</span>
-              <div class="type-icon">🌱</div>
-              <h3>天选韭菜</h3>
-              <p>总能在一轮行情即将结束时敏锐发现它</p>
-            </article>
-            <article class="type-card blue">
-              <span class="type-code">RALD</span>
-              <div class="type-icon">👑</div>
-              <h3>民间股神</h3>
-              <p>研究透一家公司，敢于重仓并耐心等待</p>
-            </article>
-            <article class="type-card orange">
-              <span class="type-code">FALE</span>
-              <div class="type-icon">💎</div>
-              <h3>钻石手</h3>
-              <p>本来只想做个短线，后来成了公司股东</p>
-            </article>
-            <article class="type-card purple">
-              <span class="type-code">RCLD</span>
-              <div class="type-icon">🐢</div>
-              <h3>复利老龟</h3>
-              <p>别人追逐风口，他在计算十年后的分红</p>
-            </article>
-          </div>
-        </div>
-      </section>
-
-      <section class="screen setup-screen" data-screen="setup">
-        <div class="narrow-shell">
-          <button class="back-button" data-action="back-home">
-            <span>←</span> 返回首页
-          </button>
-          <div class="setup-card">
-            <div class="setup-top">
-              <span class="step-label">STEP 00 / SELF-PERCEPTION</span>
-              <span class="confidential">仅用于制造反差</span>
-            </div>
-            <div class="setup-copy">
-              <span class="mini-kicker">在正式拷问之前</span>
-              <h1>你觉得自己是哪种投资者？</h1>
-              <p>放心大胆地选。测试结束后，我们会帮你面对现实。</p>
-            </div>
-            <div class="ideal-options" role="radiogroup" aria-label="理想中的投资风格">
-              <button class="ideal-option" data-ideal="价值投资者">
-                <span class="ideal-icon">🏛️</span>
-                <span><strong>价值投资者</strong><small>好公司，拿得住</small></span>
-                <i></i>
-              </button>
-              <button class="ideal-option" data-ideal="短线高手">
-                <span class="ideal-icon">⚡</span>
-                <span><strong>短线高手</strong><small>快准狠，不恋战</small></span>
-                <i></i>
-              </button>
-              <button class="ideal-option" data-ideal="趋势交易者">
-                <span class="ideal-icon">📈</span>
-                <span><strong>趋势交易者</strong><small>顺势而为，右侧上车</small></span>
-                <i></i>
-              </button>
-              <button class="ideal-option" data-ideal="稳健理财者">
-                <span class="ideal-icon">🛡️</span>
-                <span><strong>稳健理财者</strong><small>安全第一，小富即安</small></span>
-                <i></i>
-              </button>
-              <button class="ideal-option" data-ideal="潜力股猎人">
-                <span class="ideal-icon">🔭</span>
-                <span><strong>潜力股猎人</strong><small>别人未见，我已看穿</small></span>
-                <i></i>
-              </button>
-              <button class="ideal-option" data-ideal="纯纯的韭菜">
-                <span class="ideal-icon">🌱</span>
-                <span><strong>纯纯的韭菜</strong><small>贵在诚实，赢在心态</small></span>
-                <i></i>
-              </button>
-            </div>
-            <button class="primary-button wide" data-action="begin-quiz" disabled>
-              <span>进入股市人格扫描</span>
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M5 12h14M13 6l6 6-6 6" />
-              </svg>
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <section class="screen quiz-screen" data-screen="quiz">
-        <div class="quiz-shell">
-          <div class="quiz-header">
-            <button class="back-button" data-action="quiz-back"><span>←</span> 上一题</button>
-            <div class="quiz-progress-copy">
-              <span>BEHAVIOR SCAN</span>
-              <strong><b id="current-number">01</b> / 24</strong>
-            </div>
-          </div>
-          <div class="progress-track"><i id="progress-bar"></i></div>
-          <div class="quiz-stage" id="quiz-stage"></div>
-          <div class="quiz-footer">
-            <span>请按真实反应作答，不要给自己加戏</span>
-            <span class="keyboard-hint"><kbd>1</kbd>—<kbd>4</kbd> 快速选择</span>
-          </div>
-        </div>
-      </section>
-
-      <section class="screen analyzing-screen" data-screen="analyzing">
-        <div class="analyzing-card">
-          <div class="scanner">
-            <div class="scanner-rings"><i></i><i></i><i></i></div>
-            <div class="scanner-emoji" id="scanner-emoji">🧠</div>
-            <span class="scan-line"></span>
-          </div>
-          <span class="step-label">SBTI ENGINE / CALCULATING</span>
-          <h1>正在分析你的交易人格</h1>
-          <p id="analyzing-copy">读取你的追涨倾向...</p>
-          <div class="analysis-progress"><i id="analysis-bar"></i></div>
-          <div class="analysis-checks">
-            <span data-check="0">✓ 冲动交易样本已提取</span>
-            <span data-check="1">✓ 回本执念正在量化</span>
-            <span data-check="2">✓ 韭菜浓度交叉验证中</span>
-          </div>
-        </div>
-      </section>
-
-      <section class="screen result-screen" data-screen="result">
-        <div class="result-shell">
-          <div class="result-topbar">
-            <div>
-              <span class="live-dot"></span>
-              <span>鉴定完成 · 报告编号 <b id="report-id">SBTI-000000</b></span>
-            </div>
-            <button class="text-button" data-action="restart">重新测试 ↻</button>
-          </div>
-          <div id="result-content"></div>
-        </div>
-      </section>
-    </main>
-
-    <footer class="site-footer">
-      <span>SBTI 股格测试 · 仅供娱乐</span>
-      <span>市场有风险，测试不负责</span>
+    <main id="app" tabindex="-1"></main>
+    <footer class="wrap">
+      <span>该测试仅用于娱乐和投资行为自测，不构成任何证券投资建议。</span
+      ><button data-act="privacy">本机数据与说明</button>
     </footer>
-
-    <div class="toast" id="toast" role="status" aria-live="polite"></div>
-    <canvas id="share-canvas" width="1080" height="1440" hidden></canvas>
-
-    <script src="./app.js" defer></script>
+    <dialog id="dialog"></dialog>
+    <div id="toast" role="status"></div>
   </body>
 </html>
