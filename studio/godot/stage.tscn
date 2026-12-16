@@ -1,0 +1,32 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://stage.gd" id="1"]
+
+[node name="Studio" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Camera" type="Camera3D" parent="."]
+position = Vector3(0, 2.65, 9)
+rotation = Vector3(-0.07, 0, 0)
+projection = 1
+size = 4.95
+
+[node name="Key" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.78, -0.52, 0)
+light_energy = 1.45
+
+[node name="Fill" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.12, 1.1, 0)
+light_energy = 0.65
+
+[node name="Rim" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.42, 2.74, 0)
+light_energy = 1.6
+
+[node name="Player" type="AnimationPlayer" parent="."]
+
+[node name="Legend" type="Label" parent="."]
+offset_left = 18.0
+offset_top = 16.0
+theme_override_colors/font_color = Color(0.1, 0.18, 0.33, 1)
+theme_override_font_sizes/font_size = 20

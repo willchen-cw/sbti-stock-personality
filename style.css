@@ -757,12 +757,32 @@ textarea {
   stroke-width: 3;
 }
 .portrait {
+  position: relative;
   padding-bottom: 12px;
   background: linear-gradient(130deg, #fcfdff, var(--tint));
 }
 .portrait .toy {
-  width: min(235px, 60%);
+  width: min(288px, 75%);
   margin: auto;
+}
+.portrait small:not([hidden]) {
+  display: block;
+  text-align: center;
+  padding: 0 0 6px;
+  letter-spacing: 0.04em;
+}
+.turntable {
+  position: absolute;
+  inset: 0 0 auto;
+  width: min(288px, 75%);
+  height: auto;
+  margin: auto;
+  cursor: grab;
+  touch-action: pan-y;
+  z-index: 1;
+}
+.turntable:active {
+  cursor: grabbing;
 }
 .views {
   display: flex;

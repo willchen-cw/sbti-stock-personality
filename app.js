@@ -164,12 +164,14 @@ function gallery(mine) {
 }
 function profile(p) {
   popup(`<div class="portrait" style="--tint:${p.tint}">${pic(p)}
+    <small hidden>左右拖动 · 360° 查看</small>
     <div class="views">${['展示', '正面', '侧面', '背面'].map((label, i) => btn('rotate', label, '', `data-id="${p.id}" data-view="${i}" aria-pressed="${!i}"`)).join('')}</div></div>
     <div class="bio"><small>NO.${number(p.id)}　·　经典款　·　${data.owned.includes(p.id) ? '本机已获得' : '未获得'}</small>
     <div class="sectionHead"><h2>${p.name}</h2>${badge(p)}</div>
     <b>“${p.quote}”</b><p>${p.description}</p>${traits(p)}
     ${btn('play', icon('repeat') + '重新播放', 'textBtn', `data-id="${p.id}"`)}
     ${btn(data.draft ? 'resume' : 'start', data.draft ? '继续我的测试' : '测测我的股格', 'primary wide')}</div>`);
+  if (window.turntable) turntable(modal.querySelector('.portrait'), p);
   if (window.playStory) playStory(p);
 }
 function traits(p) {
@@ -420,6 +422,7 @@ document.addEventListener('click', (e) => {
       profile(people[i - 1]);
       break;
     case 'rotate':
+      modal.querySelector('.portrait').selectView?.(+view);
       modal.querySelector('.toy').src = +view
         ? `./art/views/${i}-${['', 'front', 'side', 'back'][view]}.webp`
         : `./art/${i}.webp`;

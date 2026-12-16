@@ -24,8 +24,22 @@ python3 -m http.server 8080 --bind 127.0.0.1
 
 - `bank.js` 保存情境、选项、行为标签和分值。原题和配对题的选项按相同决策顺序编写，共用评分键。更改题库编号或计分规则时应同步更新本机数据版本。
 - `model.js` 提供组卷、四维归一化评分、九项行为观察、16 个角色与 12 个成就规则。运行 `node tools/check.cjs` 可验证组卷、改答、分类和素材完整性。
-- `tools/render.cjs` 是公仔源文件。重新渲染时安装 `three@0.180.0`、`sharp@0.35.6`，运行 `node tools/render.cjs`。设置环境变量 `SHEETS` 为 `art/views` 目录可同时导出三视图。网页运行时无需安装依赖。
-- 设置环境变量 `POSES=1` 后运行 `node tools/render.cjs` 生成 16 个动作图集。可附上编号，如 `node tools/render.cjs 10`。`motion.js` 负责镜头、剧情及定格。按需加载该角色的 24 帧图集，单段约 4.3 秒。
+- `studio/figures.mjs` 定义 16 个角色，`studio/godot/` 是 Godot 4.5.1 动作工程。`motion.js` 负责镜头与剧情，按需加载 Three.js 构建产物 `art/viewer.js`。每段约 4.3 秒，WebGL 2 不可用时使用静态公仔。图鉴里可以左右拖动模型。
 - 安装 `qrcode-generator@1.4.4` 和 `sharp@0.35.6` 后运行 `node tools/cards.cjs` 更新分享页、预览图、二维码及无效链接提示。
+
+## 3D 工程
+
+网页可直接用静态服务器运行。重新构建时，需要 Node.js 22、Three.js 0.180.0、esbuild 0.25.10、Godot 4.5.1。外置依赖目录可以通过 `NODE_PATH` 指定。以下命令在仓库根目录执行，`godot` 代表 Godot 控制台可执行文件。
+
+```sh
+node studio/build.cjs --models
+godot --headless --path studio/godot --script res://bake.gd
+godot --headless --path studio/godot --quit-after 6 -- --verify
+node studio/build.cjs
+```
+
+1. 生成的 GLB 存放在 `studio/godot/models`。在 Godot 打开 `studio/godot/project.godot`，按 F5 预览，用左右方向键切换角色、空格键重播。
+2. 在 `choreography.gd` 中调整动作。`bake.gd` 将 Animation 轨道采样为 `studio/clips.json`。网页按帧间时间插值，叠加眨眼、叶片摆动、物件旋转等细节。每个模型的肩部到手腕连接由两端分别计算。
+3. `viewer.mjs` 的 `create(id, resolution)` 返回渲染实例。`frame(4.3)` 为定格，第二个参数可指定水平角度。模型更换时从同一渲染器重新输出 `art/` 静态资源，再运行分享页生成器。
 
 测试仅供娱乐，不构成任何投资建议。

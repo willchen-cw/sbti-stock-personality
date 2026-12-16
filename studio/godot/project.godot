@@ -1,0 +1,12 @@
+config_version=5
+
+[application]
+config/name="股格研究所 · 动作预览"
+run/main_scene="res://stage.tscn"
+
+[display]
+window/size/viewport_width=760
+window/size/viewport_height=760
+
+[rendering]
+renderer/rendering_method="gl_compatibility"

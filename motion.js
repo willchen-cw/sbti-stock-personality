@@ -1,5 +1,5 @@
-// A two-beat action for each character. A single atlas is fetched only for
-// the selected person. The final image always comes from the standard pose.
+// Godot animation tracks and Three.js geometry load only on demand.
+const studio = () => import('./art/viewer.js');
 const stories = [
   ['等开盘信号', '看表，起跑！', 'clock'],
   ['拉开行情图', '补上关键趋势线', 'pencil'],
@@ -26,6 +26,7 @@ function stopStory() {
   activeStory = null;
   cancelAnimationFrame(frame);
   clearTimeout(deadline);
+  dialog.viewer?.dispose();
   dialog.close();
   dialog.remove();
 }
@@ -57,10 +58,9 @@ function playStory(p) {
     <div class="caption">${intro}</div><div class="finale"><strong>${p.name}</strong><span>✦ ${p.badge}徽章 ✦</span></div>`;
   const c = dialog.querySelector('canvas').getContext('2d');
   if (!c || !dialog.showModal) return;
-  const atlas = new Image(),
-    still = new Image();
-  atlas.src = `./art/motion/${p.id}.webp`;
+  const still = new Image();
   still.src = `./art/${p.id}.webp`;
+  dialog.querySelector('canvas').style.background = `center/contain no-repeat url("${still.src}")`;
   document.body.append(dialog);
   try {
     dialog.showModal();
@@ -68,14 +68,17 @@ function playStory(p) {
     dialog.remove();
     return;
   }
-  const job = (activeStory = { dialog, deadline: setTimeout(stopStory, 1800) });
+  const job = (activeStory = { dialog, deadline: setTimeout(stopStory, 3000) });
   dialog.querySelector('button').onclick = stopStory;
   dialog.oncancel = stopStory;
   const caption = dialog.querySelector('.caption');
   const ready = (img) => (img.decode ? img.decode() : Promise.reject());
-  Promise.all([ready(atlas), ready(still)])
-    .then(() => {
+  Promise.all([studio(), ready(still)])
+    .then(([lib]) => {
       if (activeStory !== job) return;
+      dialog.viewer = lib.create(p.id, Math.min(720, Math.ceil(dialog.clientWidth * devicePixelRatio)));
+      dialog.viewer.frame(0);
+      c.canvas.style.background = 'none';
       clearTimeout(job.deadline);
       const start = performance.now();
       const frame = (now) => {
@@ -84,7 +87,7 @@ function playStory(p) {
         if (seconds >= 4.3 || noMotion()) return stopStory();
         try {
           const time = Math.min(1, Math.max(0, (seconds - 0.35) / 2.85));
-          paintStory(c, scene, time, seconds, atlas, still);
+          paintStory(c, scene, time, seconds, dialog.viewer, still);
           if (seconds >= 3.15) dialog.classList.add('lit');
           else if (seconds > 1.8 && caption.textContent !== turn) caption.textContent = turn;
           job.frame = requestAnimationFrame(frame);
@@ -98,7 +101,7 @@ function playStory(p) {
       if (activeStory === job) stopStory();
     });
 }
-function paintStory(c, scene, t, s, atlas, still) {
+function paintStory(c, scene, t, s, viewer, still) {
   const ink = '#203e78',
     blue = '#346af6',
     gold = '#f4a823',
@@ -307,10 +310,9 @@ function paintStory(c, scene, t, s, atlas, still) {
       break;
   }
   c.globalAlpha = Math.min(1, s * 4);
-  const k = Math.round(23 * t);
+  const size = 339;
   y += Math.max(0, 1 - s * 2) * 54;
-  if (t < 1) c.drawImage(atlas, (k % 6) * 384, Math.floor(k / 6) * 384, 384, 384, x - 176, y, 352, 352);
-  else c.drawImage(still, x - 176, 0, 352, 352);
+  c.drawImage(s < 3.72 ? viewer.frame(s) : still, x - size / 2, y + 11, size, size);
   if (t > 0.48 && t < 0.85) {
     const r = (t - 0.48) / 0.37;
     c.globalAlpha = 1 - r;
@@ -342,3 +344,85 @@ document.addEventListener(
   true,
 );
 window.addEventListener('pagehide', stopStory);
+
+function turntable(host, person) {
+  const poster = host.querySelector('img');
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const dialog = host.closest('dialog');
+  const note = host.querySelector('small');
+  const buttons = host.querySelectorAll('[data-view]');
+  let viewer,
+    frame,
+    from,
+    pressed,
+    rotation = 0,
+    view = 0,
+    dead = false;
+  function cleanup() {
+    dead = true;
+    cancelAnimationFrame(frame);
+    viewer?.dispose();
+    viewer = null;
+    canvas.remove();
+    poster.style.visibility = '';
+    note.hidden = true;
+    dialog.removeEventListener('close', cleanup);
+  }
+  function draw() {
+    if (!viewer || dead) return;
+    try {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(viewer.frame(4.3, rotation), 0, 0);
+      poster.style.visibility = 'hidden';
+    } catch {
+      cleanup();
+    }
+  }
+  host.selectView = (n) => {
+    view = n;
+    if (!viewer) return;
+    const target = [viewer.yaw, 0, Math.PI / 2, Math.PI][n];
+    const start = rotation,
+      diff = target - start;
+    const distance = Math.atan2(Math.sin(diff), Math.cos(diff));
+    const begin = performance.now();
+    cancelAnimationFrame(frame);
+    function ease(now) {
+      const t = noMotion() ? 1 : Math.min(1, Math.max(0, (now - begin) / 420));
+      rotation = start + distance * t * t * (3 - 2 * t);
+      draw();
+      if (!dead && t < 1) frame = requestAnimationFrame(ease);
+    }
+    ease(begin);
+  };
+  dialog.addEventListener('close', cleanup, { once: true });
+  studio()
+    .then((lib) => {
+      if (dead || !host.isConnected || !dialog.open) return;
+      const size = 600;
+      viewer = lib.create(person.id, size);
+      canvas.height = canvas.width = size;
+      canvas.className = 'turntable';
+      canvas.setAttribute('aria-hidden', 'true');
+      host.prepend(canvas);
+      note.hidden = false;
+      rotation = [viewer.yaw, 0, Math.PI / 2, Math.PI][view];
+      draw();
+    })
+    .catch(cleanup);
+  canvas.onpointerdown = (e) => {
+    cancelAnimationFrame(frame);
+    canvas.setPointerCapture(e.pointerId);
+    from = e.clientX;
+    pressed = rotation;
+  };
+  canvas.onpointermove = (e) => {
+    if (!canvas.hasPointerCapture(e.pointerId)) return;
+    buttons.forEach((b) => b.setAttribute('aria-pressed', 'false'));
+    rotation = pressed + ((e.clientX - from) * Math.PI * 2) / canvas.clientWidth;
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(draw);
+  };
+}
