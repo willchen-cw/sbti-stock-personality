@@ -13,7 +13,7 @@ const { people, site, number, badge } = vm.runInNewContext(
 const index = fs.readFileSync('index.html', 'utf8');
 const brand = index.match(/<title>([^·]+) ·/)[1].trim();
 const note = index.match(/<span>(本测试[^<]+)<\/span/)[1];
-const header = `<header><div class="wrap bar"><a class="logo" href="./"><img src="favicon.svg" width="40" alt="">${brand}</a><a href="./#gallery">人格图鉴</a></div></header>`;
+const header = `<header class="topbar"><div class="topbar-in"><a class="brand" href="./"><span class="brand-mark">股</span><span class="brand-text"><strong>${brand}</strong><small>STOCK PERSONALITY LAB</small></span></a><a class="linkbtn" href="./#gallery">人格图鉴</a></div></header>`;
 const shared = `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <link rel="icon" href="favicon.svg"><link rel="stylesheet" href="style.css">`;
 fs.mkdirSync('cards', { recursive: true });
@@ -33,14 +33,14 @@ async function build() {
     const title = `${brand} · ${p.name}｜经典款`;
     const preview = 'art/preview-' + key + '.png';
     const svg = `<svg width="1000" height="560" xmlns="http://www.w3.org/2000/svg">
-      <g font-family="Microsoft YaHei" fill="#16294a">
+      <g font-family="SimSun,serif" fill="#142c49">
       <text x="54" y="100" font-size="29">${brand}　/　NO.${key}</text>
       <text x="54" y="245" font-size="62" font-weight="bold">${p.name}</text>
       <text x="54" y="320" font-size="23">“${p.quote}”</text>
-      <text x="54" y="440" fill="#2254da" font-size="26">测测你的股格　→</text>
+      <text x="54" y="440" fill="#876b36" font-size="26">测测你的股格　→</text>
       <text x="54" y="518" font-size="18">${note}</text></g></svg>`;
     const toy = await sharp(`art/${p.id}.webp`).resize(493).png().toBuffer();
-    await sharp({ create: { width: 1000, height: 560, channels: 3, background: p.tint } })
+    await sharp({ create: { width: 1000, height: 560, channels: 3, background: '#F7F5ED' } })
       .composite([{ input: toy, left: 498, top: 12 }, { input: Buffer.from(svg) }])
       .png({ palette: true })
       .toFile(preview);
@@ -54,29 +54,27 @@ async function build() {
   <script defer src="motion.js"></script><script defer src="cards/public.js"></script>
 </head><body>${header}
 <main class="wrap public" data-person="${p.id}">
-  <article class="resultHero panel" style="--tint:${p.tint}">
-    <div class="resultArt"><button class="touchToy" aria-label="和角色互动"><img src="art/${p.id}.webp" class="toy" alt="${p.name}公仔"></button></div>
-    <div class="resultText">
-      <small>NO.${key}　·　经典款　/　公开角色卡</small>
-      <h1>${p.name}</h1>${badge(p)}<p>${p.summary}</p><strong>“${p.quote}”</strong>
-      <div class="row more"><a class="primary" href="./">我也测测</a><button class="textBtn">重新播放</button></div>
+  <article class="resultHero result-hero" style="--tint:${p.tint}">
+    <div class="resultArt res-stage"><span class="res-watermark">${key}</span><button class="stage stage-sm touchToy" aria-label="和角色互动"><img src="art/${p.id}.webp" class="toy" alt="${p.name}公仔"></button><span class="res-badge-pill">${badge(p)}</span></div>
+    <div class="resultText res-info">
+      <p class="eyebrow"><i class="dot"></i>NO.${key} · ${p.code} · 经典款</p>
+      <h1 class="res-name">${p.name}</h1><p class="res-quote">「${p.quote}」</p><p class="res-concl">${p.summary}</p>
+      <div class="res-actions"><a class="btn btn-primary" href="./">我也测测</a><button class="textBtn">重新播放</button></div>
     </div>
   </article><p class="note">${note}</p>
 </main></body></html>`,
     );
   }
-  const items = await Promise.all(
-    [7, 12, 10].map(async (id, i) => ({
-      input: await sharp(`art/${id}.webp`)
-        .resize(i === 2 ? 550 : 421)
-        .png()
-        .toBuffer(),
-      left: [15, 564, 225][i],
-      top: [72, 72, 0][i],
-    })),
-  );
-  await sharp({ create: { width: 1000, height: 560, channels: 3, background: '#eef4ff' } })
-    .composite(items)
+  const cover =
+    Buffer.from(`<svg width="1000" height="560" xmlns="http://www.w3.org/2000/svg"><g font-family="SimSun,serif" fill="#142c49">
+    <text x="58" y="104" font-size="30">${brand}</text><text x="54" y="253" font-size="84" font-weight="bold">测测你的</text>
+    <rect x="60" y="347" width="174" height="22" rx="10" fill="#e2cea0"/><text x="54" y="365" font-size="84" font-weight="bold">股格</text>
+    <text x="58" y="465" font-size="29">24 道情境题 · 16 款人格</text></g></svg>`);
+  await sharp({ create: { width: 1000, height: 560, channels: 3, background: '#F7F5ED' } })
+    .composite([
+      { input: cover },
+      { input: await sharp('art/10.webp').resize(520).png().toBuffer(), left: 467, top: 23 },
+    ])
     .png({ palette: true })
     .toFile('art/cover.png');
 }

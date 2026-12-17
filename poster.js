@@ -23,8 +23,8 @@ async function poster() {
   const last = currentReport;
   const { person: p } = currentResult;
   try {
-    const [toy, qr, logo] = await Promise.all(
-      [`./art/${p.id}.webp`, `./cards/${number(p.id)}.svg`, './favicon.svg'].map(async (src) => {
+    const [toy, qr] = await Promise.all(
+      [`./art/${p.id}.webp`, `./cards/${number(p.id)}.svg`].map(async (src) => {
         const image = new Image();
         image.src = src;
         await image.decode();
@@ -37,36 +37,53 @@ async function poster() {
     canvas.height = 1440;
     const ctx = canvas.getContext('2d');
     const wash = ctx.createLinearGradient(0, 0, 0, 1350);
-    wash.addColorStop(0, p.tint);
-    wash.addColorStop(0.86, 'white');
+    wash.addColorStop(0, '#FBF8F2');
+    wash.addColorStop(1, '#F0E9DE');
     ctx.fillStyle = wash;
     ctx.fillRect(0, 0, 1080, 1440);
-    function text(label, x, y, size, weight = 600, color = '#13274a', align = 'center') {
-      ctx.font = `${weight} ${size}px "PingFang SC","Microsoft YaHei",sans-serif`;
+    function text(label, x, y, size, weight = 600, color = '#142c49', align = 'left') {
+      ctx.font = `${weight} ${size}px ${getComputedStyle(document.documentElement).getPropertyValue(weight > 500 ? '--serif' : '--sans')}`;
       ctx.textAlign = align;
       ctx.fillStyle = color;
       ctx.fillText(label, x, y, 966);
     }
-    ctx.drawImage(logo, 60, 48, 78, 78);
-    text(brand, 158, 105, 43, 800, undefined, 'left');
-    text(`NO.${number(p.id)}   /   经典款`, 1018, 102, 32, 600, undefined, 'right');
-    ctx.fillStyle = '#ffffff9e';
-    ctx.beginPath();
-    ctx.arc(540, 477, 301, 0, 2 * Math.PI);
+    function rect(x, y, w, h, r) {
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(x, y, w, h, r);
+      else ctx.rect(x, y, w, h);
+    }
+    ctx.strokeStyle = '#c6a467';
+    ctx.lineWidth = 3;
+    rect(25, 25, 1030, 1390, 39);
+    ctx.stroke();
+    rect(814, 55, 192, 64, 32);
+    ctx.stroke();
+    text(brand, 70, 103, 45, 700);
+    text('人格档案', 910, 98, 31, 500, '#86672f', 'center');
+    const surface = ctx.createRadialGradient(540, 385, 90, 540, 410, 570);
+    surface.addColorStop(0, '#fffdf3');
+    surface.addColorStop(1, '#e8dfbe');
+    ctx.fillStyle = surface;
+    rect(65, 150, 950, 635, 40);
     ctx.fill();
-    ctx.drawImage(toy, 170, 69, 740, 740);
-    text(p.name, 540, 901, 99, 900);
-    text(`“${p.quote}”`, 540, 990, 51);
-    text(p.badge + '徽章   ·   ' + p.code, 540, 1064, 32, 500, '#465979');
-    ctx.fillStyle = '#e0e7ef';
-    ctx.fillRect(60, 1117, 960, 2);
-    text('测测你的股格', 64, 1230, 55, 800, '#2553db', 'left');
-    text('扫码看角色出场，测测你的股格', 65, 1300, 33, 500, undefined, 'left');
-    ctx.drawImage(qr, 770, 1129, 246, 246);
-    text($('footer span').textContent, 540, 1400, 25, 400, '#53657e');
+    ctx.fillStyle = '#58441d25';
+    ctx.beginPath();
+    ctx.ellipse(540, 739, 188, 23, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.drawImage(toy, 224, 149, 632, 632);
+    text(`NO.${number(p.id)}   ·   ${p.code}   ·   经典款`, 69, 856, 35, 700, '#876b36');
+    text(p.name, 65, 970, 94, 700);
+    text(`「${p.quote}」`, 56, 1046, 40, 400, '#52677D');
+    ctx.fillStyle = '#142c4933';
+    ctx.fillRect(65, 1097, 950, 2);
+    ctx.drawImage(qr, 66, 1122, 220, 220);
+    text('扫码测测你的股格', 320, 1214, 43, 700);
+    text('24 道情境题 · 约 3 分钟', 320, 1281, 34, 400, '#52677D');
+    text($('footer span').textContent, 540, 1383, 27, 400, '#52677d', 'center');
     const url = canvas.toDataURL('image/png');
     popup(
-      `<img class="poster" alt="${p.name}分享卡"><div class="download"><a class="primary wide" download="${brand}-${number(p.id)}-${p.name}.png">下载角色卡</a><small>也可以长按图片保存</small></div>`,
+      `<img class="poster" alt="${p.name}分享卡"><div class="modal-bar"><a class="btn btn-primary" download="${brand}-${number(p.id)}-${p.name}.png">保存图片</a>${btn('close', '关闭')}</div><p class="modal-note">1080 × 1440 · 也可以长按图片保存</p>`,
+      'poster-dialog',
     );
     modal.querySelector('img').src = url;
     modal.querySelector('a').href = url;

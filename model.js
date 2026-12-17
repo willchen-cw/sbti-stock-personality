@@ -279,7 +279,7 @@ function valid(d) {
   );
 }
 function complete(d) {
-  return valid(d) && d.ideal !== null && d.rows.every((r) => r.answer !== null);
+  return valid(d) && d.rows.every((r) => r.answer !== null);
 }
 
 // Normalize each pole by the available points in this form, including when
@@ -384,11 +384,13 @@ function evaluateForm(d) {
     .sort((a, b) => b.weight - a.weight)
     .filter((e, i, items) => items.findIndex((a) => a.why === e.why) === i)
     .slice(0, 3);
-  const expected = [...ideals[d.ideal][2]];
+  const expected = [...(ideals[d.ideal]?.[2] || '')];
   const mismatch = expected.find((k) => !code.includes(k));
   const different = dimensions.find((x, i) => axes[i][0].includes(mismatch));
-  const comparison = mismatch
-    ? `你期待自己更能${traits[mismatch]}，这次的选择更倾向于${traits[different.letter]}。`
-    : `你很了解自己。${expected.map((k) => traits[k]).join('、')}，在你的选择里都能看出来。`;
+  const comparison = !expected.length
+    ? ''
+    : mismatch
+      ? `你期待自己更能${traits[mismatch]}，这次的选择更倾向于${traits[different.letter]}。`
+      : `你很了解自己。${expected.map((k) => traits[k]).join('、')}，在你的选择里都能看出来。`;
   return { person, dimensions, medals, metrics, evidence, comparison };
 }
