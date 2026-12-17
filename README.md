@@ -42,4 +42,10 @@ node studio/build.cjs
 2. 在 `choreography.gd` 中调整动作。`bake.gd` 将 Animation 轨道采样为 `studio/clips.json`。网页按帧间时间插值，叠加眨眼、叶片摆动、物件旋转等细节。每个模型的肩部到手腕连接由两端分别计算。
 3. `viewer.mjs` 的 `create(id, resolution)` 返回渲染实例。`frame(4.3)` 为定格，第二个参数可指定水平角度。模型更换时从同一渲染器重新输出 `art/` 静态资源，再运行分享页生成器。
 
+## 盘后揭晓
+
+提交答卷后，`reveal.js` 播放约 4.65 秒的揭晓动画。`studio/particles.mjs` 采样「股」字和角色模型表面，用 Three.js 顶点着色器计算发散、旋转与汇聚。浏览器不支持 WebGL 或加载较慢时，使用定格图的透明度蒙版绘制轻量粒子。系统开启减少动态效果时直接展示报告。
+
+在公开角色页地址后加 `#reveal` 可直接预览，如 [天选韭菜](https://willchen-cw.github.io/sbti-stock-personality/cards/010-classic.html#reveal)。预览不读取答题记录，四维数字仅用于本机结算。
+
 测试仅供娱乐，不构成任何投资建议。

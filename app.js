@@ -349,7 +349,7 @@ function report() {
         <h1 class="res-name">${p.name}</h1><p class="res-quote">「${p.quote}」</p>
         <p class="res-concl">${p.summary}</p>
         <div class="res-actions">${btn('poster', '保存角色卡', 'primary')}${btn('invite', '邀请好友测一测')}</div>
-        <div class="more">${btn('share', icon('share') + '分享角色卡', 'textBtn')}${btn('play', icon('repeat') + '播放角色动画', 'textBtn', `data-id="${p.id}"`)}</div>
+        <div class="more">${btn('share', icon('share') + '分享角色卡', 'textBtn')}${btn('play', icon('repeat') + '角色动作', 'textBtn', `data-id="${p.id}"`)}${noMotion() ? '' : btn('reveal', icon('repeat') + '重播揭晓', 'textBtn')}</div>
         <p class="res-note">${currentReport.date} · 这份报告仅保存在本机</p>
       </div>
     </article>
@@ -413,57 +413,18 @@ function enterReport() {
     }),
   );
 }
-function settlement() {
-  if (noMotion()) return enterReport();
-  const { person: p, dimensions } = currentResult;
-  const bars = dimensions
-    .map(({ percent }, i) => {
-      const v = i === 1 || i === 2 ? percent : 100 - percent;
-      return `${['研究', '进攻', '短线', '章法'][i]} <b>${percent === null ? '—' : v + '%'}</b>`;
-    })
-    .join(' · ');
-  const dialog = document.createElement('dialog');
-  dialog.className = 'reveal is-run';
-  dialog.setAttribute('aria-label', '盘后结算');
-  dialog.innerHTML = `<button class="reveal-skip" autofocus>跳过</button><div class="reveal-inner" aria-live="polite">
-    <p class="reveal-eb">${brand} · 盘后结算</p>
-    <div class="rv-step rv-sum"><p class="reveal-title">正在汇总本次作答<span class="dots">…</span></p>
-      <div class="reveal-bar"><span></span></div><p class="reveal-sub">核对作答 → 计算四维 → 匹配档案</p></div>
-    <div class="rv-step rv-analysis" hidden><p class="reveal-title">结算完毕，先看要点</p><ul class="rv-list">
-      <li style="--d:.05s"><span class="rv-k">作答</span><span class="rv-v"><b>${count(currentReport)}</b> / ${LENGTH} 题已作答，无漏答</span></li>
-      <li style="--d:.28s"><span class="rv-k">四维倾向</span><span class="rv-v">${bars}</span></li>
-      <li style="--d:.52s"><span class="rv-k">匹配</span><span class="rv-v">${p.code}<span class="arrow">→</span>NO.${number(p.id)} <b>${p.name}</b></span></li>
-      </ul><p class="reveal-sub">以上均由本次选择实时计算 · 可随时跳过</p></div>
-    <div class="rv-step rv-name" hidden><p class="reveal-title"><span class="rv-no">NO.${number(p.id)} · ${p.code}</span>${p.name}</p>
-      <p class="reveal-sub">「${p.quote}」 · 专属徽章「${p.badge}」</p></div>
-    </div>`;
-  document.body.append(dialog);
-  dialog.showModal();
-  const steps = dialog.querySelectorAll('.rv-step');
-  const timers = [1050, 2550, 3950].map((ms, i) =>
-    setTimeout(() => {
-      steps[i].hidden = true;
-      if (steps[i + 1]) steps[i + 1].hidden = false;
-      else finish();
-    }, ms),
-  );
-  function finish() {
-    timers.forEach(clearTimeout);
-    dialog.close();
-    dialog.remove();
-    if (page === 'result') enterReport();
-  }
-  dialog.querySelector('button').onclick = finish;
-  dialog.oncancel = finish;
-  dialog.onclose = () => {
-    timers.forEach(clearTimeout);
-    dialog.remove();
-  };
-  requestAnimationFrame(() => dialog.classList.add('is-on'));
+function settlement(replay = false) {
+  if (!window.revealCharacter) return enterReport();
+  const { person, dimensions } = currentResult;
+  const scores = dimensions.map(({ percent }, i) => [
+    ['研究', '进攻', '短线', '章法'][i],
+    percent === null ? null : i === 1 || i === 2 ? percent : 100 - percent,
+  ]);
+  revealCharacter(person, { answered: count(currentReport), scores, onFinish: replay ? undefined : enterReport });
 }
 function render() {
   clearTimeout(autoTimer);
-  $('.reveal')?.close();
+  if (typeof cancelReveal === 'function') cancelReveal();
   app.classList.remove('result-enter');
   if (window.stopStory) stopStory();
   modal.close();
@@ -596,6 +557,9 @@ document.addEventListener('click', (e) => {
   const { act, id, view } = button.dataset;
   const i = Number(id);
   switch (act) {
+    case 'reveal':
+      settlement(true);
+      break;
     case 'exit':
       exitQuiz();
       break;

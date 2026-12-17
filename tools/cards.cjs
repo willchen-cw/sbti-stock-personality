@@ -51,9 +51,9 @@ async function build() {
   <title>${title}</title><meta name="description" content="${p.summary}${note}">
   <meta property="og:title" content="${title}"><meta property="og:image" content="${site + preview}">
   <meta property="og:url" content="${url}"><meta property="og:description" content="${p.summary}${note}">
-  <script defer src="motion.js"></script><script defer src="cards/public.js"></script>
+  <script defer src="motion.js"></script><script defer src="reveal.js"></script><script defer src="cards/public.js"></script>
 </head><body>${header}
-<main class="wrap public" data-person="${p.id}">
+<main class="wrap public" data-person="${p.id}" data-code="${p.code}">
   <article class="resultHero result-hero" style="--tint:${p.tint}">
     <div class="resultArt res-stage"><span class="res-watermark">${key}</span><button class="stage stage-sm touchToy" aria-label="和角色互动"><img src="art/${p.id}.webp" class="toy" alt="${p.name}公仔"></button><span class="res-badge-pill">${badge(p)}</span></div>
     <div class="resultText res-info">

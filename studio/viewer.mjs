@@ -2,6 +2,7 @@ import * as T from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { angle, figure } from './figures.mjs';
 import clips from './clips.json';
+import { particleField } from './particles.mjs';
 
 let renderer, env;
 function light(scene, color, strength, x, y, z) {
@@ -99,7 +100,16 @@ export function create(id, resolution = 560) {
     renderer.render(scene, camera);
     return renderer.domElement;
   }
+  let field;
+  function particles(time) {
+    if (!field) {
+      frame();
+      field = particleField(model, camera, resolution);
+    }
+    return field.draw(renderer, time);
+  }
   function dispose() {
+    field?.dispose();
     model.traverse((obj) => {
       if (obj.isMesh) {
         obj.geometry.dispose();
@@ -109,5 +119,5 @@ export function create(id, resolution = 560) {
     key.shadow.dispose();
     renderer.renderLists.dispose();
   }
-  return { frame, dispose, yaw };
+  return { frame, particles, dispose, yaw };
 }
