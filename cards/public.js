@@ -1,6 +1,7 @@
 const profileCard = document.querySelector('main');
 const character = {
   id: Number(profileCard.dataset.person),
+  breed: profileCard.dataset.breed,
   code: profileCard.dataset.code,
   quote: profileCard.querySelector('.res-quote').textContent.slice(1, -1),
   tint: profileCard.querySelector('.resultHero').style.getPropertyValue('--tint'),

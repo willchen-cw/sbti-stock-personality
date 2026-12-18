@@ -3,6 +3,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { angle, figure } from './figures.mjs';
 import clips from './clips.json';
 import { particleField } from './particles.mjs';
+import { catRig } from './cats/pose.mjs';
 
 let renderer, env;
 function light(scene, color, strength, x, y, z) {
@@ -27,7 +28,7 @@ function createRenderer() {
   room.dispose();
 }
 
-export function create(id, resolution = 560) {
+export function create(id, resolution = 560, cat = false) {
   createRenderer();
   renderer.setSize(resolution, resolution, false);
   const scene = new T.Scene(),
@@ -47,8 +48,19 @@ export function create(id, resolution = 560) {
   key.shadow.bias = -0.00035;
   light(scene, 0xb7dbff, 1.11, 5, 1, 3);
   light(scene, 0xfff8ea, 3.3, 1, 3, -4);
-  const model = figure(id);
+  const rig = cat ? catRig(id, camera) : null;
+  const model = rig ? rig.model : figure(id);
   scene.add(model);
+  const yaw = rig ? rig.yaw : angle(id);
+  const pose = rig ? rig.pose : classicPose();
+  function frame(t = 4.3, view = yaw) {
+    if (renderer.getContext().isContextLost()) throw Error('Context lost');
+    if (renderer.domElement.width !== resolution) renderer.setSize(resolution, resolution, false);
+    pose(t, view);
+    renderer.render(scene, camera);
+    return renderer.domElement;
+  }
+  function classicPose() {
   const find = (k) => model.getObjectByName(k);
   const bindings = Object.entries(clips[id - 1]).map(([path, samples]) => {
     const [name, prop, axis] = path.split(':');
@@ -65,11 +77,8 @@ export function create(id, resolution = 560) {
   }));
   const up = new T.Vector3(0, 1, 0),
     delta = new T.Vector3();
-  const yaw = angle(id);
   const travel = [1, 9, 10, 13].includes(id);
-  function frame(t = 4.3, view = yaw) {
-    if (renderer.getContext().isContextLost()) throw Error('Context lost');
-    if (renderer.domElement.width !== resolution) renderer.setSize(resolution, resolution, false);
+  return (t, view) => {
     const at = Math.min(t * 30, 129),
       k = Math.floor(at);
     for (const [target, key, samples] of bindings)
@@ -97,8 +106,7 @@ export function create(id, resolution = 560) {
     }
     camera.zoom = 1 + 0.055 * pulse;
     camera.updateProjectionMatrix();
-    renderer.render(scene, camera);
-    return renderer.domElement;
+  };
   }
   let field;
   function particles(time) {

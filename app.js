@@ -60,7 +60,11 @@ const badgeIcon = (p) =>
 const badge = (p) => `<span class="badge">${icon(badgeIcon(p))}${p.badge}徽章</span>`;
 const btn = (action, text, cls = 'minor', extra = '') =>
   `<button class="${cls.replace(/^(primary|minor)\b/, (v) => (v === 'primary' ? 'btn btn-primary' : 'btn btn-ghost'))}" data-act="${action}" ${extra}>${text}</button>`;
-const pic = (p) => `<img class="toy" src="./art/${p.id}.webp" alt="${p.name}公仔">`;
+const pic = (p) => `<img class="toy${p.breed ? ' feline' : ''}" src="${portraitSrc(p)}" alt="${p.name} · ${p.breed || '经典公仔'}">`;
+const appearance = (p) => data.series === 'classic' ? p : catPerson(p);
+const edition = (p) => p.breed ? `盘中有猫 · ${p.breed}` : '经典款';
+const seriesPicker = () => `<div class="series" role="group" aria-label="角色系列">${['cats','classic'].map((key,n)=>
+  btn('series', n ? '经典公仔' : '盘中有猫', '', `data-key="${key}" aria-pressed="${data.series === key}"`)).join('')}</div>`;
 let toastTimer;
 function toast(msg) {
   $('#toast').textContent = msg;
@@ -86,7 +90,7 @@ modal.addEventListener('click', (event) => {
   )
     modal.close();
 });
-const fresh = () => ({ draft: null, last: null, history: [], owned: [], earned: [], feedback: null });
+const fresh = () => ({ series: 'cats', draft: null, last: null, history: [], owned: [], earned: [], feedback: null });
 let data = fresh(),
   memoryOnly = false;
 const validReport = (d) => complete(d) && /^\d{4}-\d{2}-\d{2}$/.test(d.date);
@@ -94,6 +98,7 @@ const versioned = (d) => ({ bankVersion: '2.1', ruleVersion, ...d });
 try {
   const saved = JSON.parse(localStorage.getItem(STORAGE));
   if (saved) {
+    if (saved.series === 'classic') data.series = 'classic';
     if (Array.isArray(saved.owned)) data.owned = saved.owned.filter((i) => people[i - 1]?.id === i);
     if (Array.isArray(saved.earned))
       data.earned = saved.earned.filter((name) => awards.some((a) => a[1] === name));
@@ -127,22 +132,22 @@ function go(route) {
   else location.hash = route;
 }
 function cards(list) {
-  return `<div class="lineup-grid">${list
+  return `<div class="lineup-grid">${list.map(appearance)
     .map(
       (p) => `<button class="lcard character" data-act="profile" data-id="${p.id}" style="--tone:${p.tint}">
     <span class="lcard-art">${pic(p)}</span>
     <span class="lcard-meta"><span class="lcard-no">NO.${number(p.id)}</span>
-    <strong>${p.name}</strong><span class="lcard-badge">${p.badge} · ${data.owned.includes(p.id) ? '已点亮' : '待点亮'}</span></span>
+    <strong>${p.name}</strong><span class="lcard-badge">${p.breed || p.badge} · ${data.owned.includes(p.id) ? '已点亮' : '待点亮'}</span></span>
     </button>`,
     )
     .join('')}</div>`;
 }
 function home() {
-  const p = people[9];
+  const p = appearance(people[9]);
   const saved = data.draft && count(data.draft) > 0;
   return `<section class="view-home"><div class="wrap">
     <div class="hero"><div class="hero-copy">
-      <p class="eyebrow"><span class="dot"></span>收盘后的研究所 · 第 01 期</p>
+      ${seriesPicker()}
       <h1 class="hero-title">测测你的<br><span class="hl">股格</span></h1>
       <p class="lede">来自股市的 24 道情境题。看看行情起落的时候，你更常成为哪一种人。</p>
       <ul class="meta"><li>24 道情境题</li><li>约 3 分钟</li><li>免登录 · 记录只存本机</li></ul>
@@ -154,19 +159,19 @@ function home() {
     <div class="hero-stage">
       <button class="stage" data-act="profile" data-id="10" aria-label="查看天选韭菜">${pic(p)}</button>
       <div class="float-chip chip-a"><span class="chip-no">NO.010</span><strong>${p.name}</strong></div>
-      <div class="float-chip chip-b"><span class="emblem-dot"></span>${p.badge} · 专属徽章</div>
+      <div class="float-chip chip-b"><span class="emblem-dot"></span>${p.breed || p.badge} · ${p.breed ? '盘中有猫' : '专属徽章'}</div>
     </div></div>
-    <section class="lineup" id="lineup"><div class="lineup-head"><h2>首期阵容</h2><p>16 款人格 · 精选 4 款</p><a href="#gallery" class="linkbtn">完整图鉴 →</a></div>
-    ${cards([10, 7, 12, 3].map((i) => people[i - 1]))}</section>
+    <section class="lineup" id="lineup"><div class="lineup-head"><h2>${p.breed ? '盘中有猫' : '经典公仔'}</h2><p>16 款人格 · 精选 4 款</p><a href="#gallery" class="linkbtn">完整图鉴 →</a></div>
+    ${cards((p.breed ? [14,8,6,15] : [10, 7, 12, 3]).map((i) => people[i - 1]))}</section>
     </div></section>`;
 }
 function gallery(mine) {
   const list = mine ? data.owned.map((id) => people[id - 1]) : people;
-  return `<section class="wrap collection"><h1>${mine ? '我的收藏' : '股市人格图鉴'}</h1>
+  return `<section class="wrap collection"><div class="collection-head"><h1>${mine ? '我的收藏' : '股市人格图鉴'}</h1>${seriesPicker()}</div>
     <div class="sectionHead"><p>${mine ? '完成测试后，专属角色卡会自动收藏在这台设备。' : '选择角色，看看它的交易习惯和专属徽章。'}</p>
     <a href="#${mine ? 'gallery' : 'mine'}">${mine ? '查看图鉴' : `本机已获得 ${data.owned.length} / 16`}${icon('next')}</a></div>
     ${mine && data.last ? `<div class="row">${btn('report', '查看上次报告 ' + icon('next'), 'textBtn')}${data.history.length ? btn('history', '历史报告') : ''}</div>` : ''}
-    ${list.length ? cards(list) : `<div class="empty panel">${pic(people[9])}<h2>还没有获得角色卡</h2>${btn(data.draft ? 'resume' : 'start', data.draft ? '继续测试' : '开始测试', 'primary')}</div>`}
+    ${list.length ? cards(list) : `<div class="empty panel">${pic(appearance(people[9]))}<h2>还没有获得角色卡</h2>${btn(data.draft ? 'resume' : 'start', data.draft ? '继续测试' : '开始测试', 'primary')}</div>`}
     ${
       mine
         ? `<article class="panel achievements"><h2>行为成就　${data.earned.length} / ${awards.length}</h2>
@@ -179,10 +184,10 @@ function profile(p) {
   popup(`<div class="portrait" style="--tint:${p.tint}">${pic(p)}
     <small hidden>左右拖动 · 360° 查看</small>
     <div class="views">${['展示', '正面', '侧面', '背面'].map((label, i) => btn('rotate', label, '', `data-id="${p.id}" data-view="${i}" aria-pressed="${!i}"`)).join('')}</div></div>
-    <div class="bio"><small>NO.${number(p.id)}　·　经典款　·　${data.owned.includes(p.id) ? '本机已获得' : '未获得'}</small>
+    <div class="bio"><small>NO.${number(p.id)} · ${edition(p)} · ${data.owned.includes(p.id) ? '本机已获得' : '未获得'}</small>
     <div class="sectionHead"><h2>${p.name}</h2>${badge(p)}</div>
     <b>“${p.quote}”</b><p>${p.description}</p>${traits(p)}
-    ${btn('play', icon('repeat') + '重新播放', 'textBtn', `data-id="${p.id}"`)}
+    ${noMotion() ? '' : btn('play', icon('repeat') + '角色动作', 'textBtn', `data-id="${p.id}"`) + btn('preview', icon('star') + '粒子揭晓','textBtn',`data-id="${p.id}"`)}
     ${btn(data.draft ? 'resume' : 'start', data.draft ? '继续我的测试' : '测测我的股格', 'primary wide')}</div>`);
   if (window.turntable) turntable(modal.querySelector('.portrait'), p);
   if (window.playStory) playStory(p);
@@ -335,7 +340,8 @@ function radar(metrics) {
 }
 function report() {
   const result = (currentResult ||= evaluateForm(currentReport));
-  const { person: p, medals, metrics, comparison, dimensions, evidence } = result;
+  const { medals, metrics, comparison, dimensions, evidence } = result;
+  const p = appearance(result.person);
   const no = number(p.id);
   return `<section class="wrap result-wrap">
     <article class="result-hero">
@@ -345,11 +351,12 @@ function report() {
         <span class="res-badge-pill"><i class="emblem-dot"></i>${p.badge} · 专属徽章</span>
       </div>
       <div class="res-info">
-        <p class="eyebrow"><span class="dot"></span>NO.${no} · ${p.code} · 经典款</p>
+        ${seriesPicker()}
+        <p class="eyebrow"><span class="dot"></span>NO.${no} · ${p.code} · ${p.breed || '经典款'}</p>
         <h1 class="res-name">${p.name}</h1><p class="res-quote">「${p.quote}」</p>
         <p class="res-concl">${p.summary}</p>
         <div class="res-actions">${btn('poster', '保存角色卡', 'primary')}${btn('invite', '邀请好友测一测')}</div>
-        <div class="more">${btn('share', icon('share') + '分享角色卡', 'textBtn')}${btn('play', icon('repeat') + '角色动作', 'textBtn', `data-id="${p.id}"`)}${noMotion() ? '' : btn('reveal', icon('repeat') + '重播揭晓', 'textBtn')}</div>
+        <div class="more">${btn('share', icon('share') + '分享角色卡', 'textBtn')}${noMotion() ? '' : btn('play', icon('repeat') + '角色动作', 'textBtn', `data-id="${p.id}"`) + btn('reveal', icon('repeat') + '重播揭晓', 'textBtn')}</div>
         <p class="res-note">${currentReport.date} · 这份报告仅保存在本机</p>
       </div>
     </article>
@@ -420,7 +427,7 @@ function settlement(replay = false) {
     ['研究', '进攻', '短线', '章法'][i],
     percent === null ? null : i === 1 || i === 2 ? percent : 100 - percent,
   ]);
-  revealCharacter(person, { answered: count(currentReport), scores, onFinish: replay ? undefined : enterReport });
+  revealCharacter(appearance(person), { answered: count(currentReport), scores, onFinish: replay ? undefined : enterReport });
 }
 function render() {
   clearTimeout(autoTimer);
@@ -557,6 +564,19 @@ document.addEventListener('click', (e) => {
   const { act, id, view } = button.dataset;
   const i = Number(id);
   switch (act) {
+    case 'series': {
+      if (data.series === button.dataset.key) break;
+      const y = window.scrollY;
+      data.series = button.dataset.key;
+      save();
+      render();
+      window.scrollTo(0,y);
+      $('.series [aria-pressed="true"]').focus({preventScroll:true});
+      break;
+    }
+    case 'preview':
+      revealCharacter(appearance(people[i - 1]));
+      break;
     case 'reveal':
       settlement(true);
       break;
@@ -584,7 +604,7 @@ document.addEventListener('click', (e) => {
       go('report-' + i);
       break;
     case 'play':
-      if (window.playStory) playStory(people[i - 1]);
+      if (window.playStory) playStory(appearance(people[i - 1]));
       break;
     case 'react':
       if (button.classList.contains('evidence'))
@@ -592,16 +612,14 @@ document.addEventListener('click', (e) => {
       if (window.reactToy) reactToy(button);
       break;
     case 'share':
-      invite(currentResult.person);
+      invite(appearance(currentResult.person));
       break;
     case 'profile':
-      profile(people[i - 1]);
+      profile(appearance(people[i - 1]));
       break;
     case 'rotate':
       modal.querySelector('.portrait').selectView?.(+view);
-      modal.querySelector('.toy').src = +view
-        ? `./art/views/${i}-${['', 'front', 'side', 'back'][view]}.webp`
-        : `./art/${i}.webp`;
+      modal.querySelector('.toy').src = portraitSrc(appearance(people[i-1]),+view);
       modal.querySelectorAll('.views button').forEach((b) => b.setAttribute('aria-pressed', String(button === b)));
       break;
     case 'close':

@@ -73,6 +73,20 @@ assert.equal(questionFor(original, 1).options[0].text, '重新计算风险收益
 assert.equal(questionFor({}, 1).options[0].text, questions[1].options[0].text);
 assert.equal(types.size, 16);
 assert.equal(badges.size, awards.length);
+const cats = vm.runInNewContext(fs.readFileSync('cats.js', 'utf8') + '\ncatCast');
+assert.equal(cats.length, people.length);
+assert.equal(new Set(cats.map(c => c[0])).size, people.length);
+for (const p of people) {
+  const key = String(p.id).padStart(3, '0');
+  for (const view of ['', '-front', '-side', '-back'])
+    assert(fs.existsSync(`art/cats/${p.id}${view}.webp`));
+  for (const suffix of ['classic', 'cat']) {
+    const html = fs.readFileSync(`cards/${key}-${suffix}.html`, 'utf8');
+    assert(html.includes(`data-code="${p.code}"`));
+    assert(html.includes(suffix === 'cat' ? `data-breed="${cats[p.id-1][0]}"` : '经典款'));
+    assert(fs.existsSync(`cards/${key}${suffix === 'cat' ? '-cat' : ''}.svg`));
+  }
+}
 for (const p of people)
   for (const suffix of ['front', 'side', 'back']) {
     assert(fs.existsSync(`art/views/${p.id}-${suffix}.webp`));

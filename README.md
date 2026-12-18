@@ -18,7 +18,22 @@ python3 -m http.server 8080 --bind 127.0.0.1
 
 将代码推送至 GitHub 后，在仓库的 **Settings → Pages → Build and deployment → Source** 中选择 **Deploy from a branch**，再选择 **main / (root)** 即可发布。
 
-邀请链接进入首页，公开角色链接指向 `cards/编号-classic.html`。公开页仅加载标准图、公开文案和 `motion.js`，不访问本机答卷。迁移站点时同步更新 `app.js` 的分享地址，再生成静态分享页。跨域浏览器记录需另行迁移。
+邀请链接进入首页。猫咪和经典公仔的公开链接分别指向 `cards/编号-cat.html` 和 `cards/编号-classic.html`。公开页不访问本机答卷。迁移站点时同步更新 `app.js` 的分享地址，再生成静态分享页。跨域浏览器记录需另行迁移。
+
+## 盘中有猫
+
+首页、图鉴、我的收藏和报告页都可以切换「盘中有猫」和「经典公仔」。默认显示猫咪，选择保存在当前浏览器。两套角色共用人格编号、作答记录和收藏进度。`cats.js` 记录猫的品种、花色、口头禅和动作字幕。进入图鉴后点选任意角色，可预览动作、拖动模型和重播粒子揭晓。直接访问 `cards/014-cat.html#reveal` 可看奶牛猫的出场。
+
+`studio/cats/sculpt.mjs` 定义造型，`pose.mjs` 控制模型和道具动作。网页用 Three.js 实时渲染，毛绒定格图由 `render.cjs` 离线生成。WebGL 不可用时使用透明图片、备用视角和画布粒子。沿用下方 3D 工程的 Node.js、Three.js 和 esbuild，另需 sharp 0.34.5 与 qrcode-generator 1.4.4。重建猫咪素材可在项目根目录运行以下命令。
+
+```sh
+node studio/cats/render.cjs
+node studio/cats/render.cjs --views
+node studio/build.cjs
+node tools/cards.cjs --cats
+node studio/cats/sheet.cjs
+node tools/check.cjs
+```
 
 ## 题库与角色
 

@@ -1,5 +1,10 @@
 // Godot animation tracks and Three.js geometry load only on demand.
 const studio = () => import('./art/viewer.js');
+const portraitSrc = (p, view = 0) => {
+  const suffix = view ? '-' + ['','front','side','back'][view] : '';
+  const folder = p.breed ? 'cats/' : view ? 'views/' : '';
+  return `./art/${folder}${p.id}${suffix}.webp`;
+};
 const stories = [
   ['等开盘信号', '看表，起跑！', 'clock'],
   ['拉开行情图', '补上关键趋势线', 'pencil'],
@@ -48,19 +53,19 @@ function reactToy(button) {
 }
 function playStory(p) {
   stopStory();
-  if (!p || noMotion() || navigator.connection?.saveData) return;
-  const [intro, turn, scene] = stories[p.id - 1];
+  if (!p || noMotion()) return;
+  const [intro, turn, scene] = p.breed ? [...catCast[p.id-1].slice(2), 'cat'] : stories[p.id - 1];
   const dialog = document.createElement('dialog');
   dialog.className = 'cinema';
   dialog.style.setProperty('--tint', p.tint || '#edf5ff');
   dialog.setAttribute('aria-label', '角色出场');
-  dialog.innerHTML = `<div class="sceneTop">NO.${String(p.id).padStart(3, '0')}　/　经典款<button autofocus>跳过 ›</button></div>
+  dialog.innerHTML = `<div class="sceneTop">NO.${String(p.id).padStart(3, '0')}　/　${p.breed || '经典款'}<button autofocus>跳过 ›</button></div>
     <canvas width="960" height="752"></canvas>
     <div class="caption">${intro}</div><div class="finale"><strong>${p.name}</strong><span>✦ ${p.badge}徽章 ✦</span></div>`;
   const c = dialog.querySelector('canvas').getContext('2d');
   if (!c || !dialog.showModal) return;
   const still = new Image();
-  still.src = `./art/${p.id}.webp`;
+  still.src = portraitSrc(p);
   dialog.querySelector('canvas').style.background = `center/contain no-repeat url("${still.src}")`;
   document.body.append(dialog);
   try {
@@ -74,10 +79,10 @@ function playStory(p) {
   dialog.oncancel = stopStory;
   const caption = dialog.querySelector('.caption');
   const ready = (img) => (img.decode ? img.decode() : Promise.reject());
-  studio().then(lib=>{
+  if(!navigator.connection?.saveData) studio().then(lib=>{
     if(activeStory!==job)return;
     try{
-      const viewer=lib.create(p.id,Math.min(720, Math.ceil(dialog.clientWidth * devicePixelRatio)));
+      const viewer=lib.create(p.id,Math.min(720, Math.ceil(dialog.clientWidth * devicePixelRatio)),!!p.breed);
       viewer.frame(0);
       dialog.viewer=viewer;
     }catch{
@@ -96,7 +101,7 @@ function playStory(p) {
         if (seconds >= 4.3 || noMotion()) return stopStory();
         try {
           const time = Math.min(1, Math.max(0, (seconds - 0.35) / 2.85));
-          paintStory(c, scene, time, seconds, dialog.viewer, still);
+          paintStory(c, scene, time, seconds, dialog.viewer, still, p.id);
           if (seconds >= 3.15) dialog.classList.add('lit');
           else if (seconds > 1.8 && caption.textContent !== turn) caption.textContent = turn;
           job.frame = requestAnimationFrame(frame);
@@ -110,7 +115,7 @@ function playStory(p) {
       if (activeStory === job) stopStory();
     });
 }
-function paintStory(c, scene, t, s, viewer, still) {
+function paintStory(c, scene, t, s, viewer, still, id) {
   const ink = '#203e78',
     blue = '#346af6',
     gold = '#f4a823',
@@ -178,6 +183,23 @@ function paintStory(c, scene, t, s, viewer, still) {
   c.globalAlpha = 1 - b;
   const price = (col = blue) => line(col, 5, 20, 240, 99, 127, 152, 208, 293, 103, 350, 155, 450, 58);
   switch (scene) {
+    case 'cat':
+      for(let j=0;j<6;j++){
+        const side = j%2 ? 1 : -1;
+        c.save();
+        c.translate(240 + side*(164+12*Math.sin(j)), 300-j*43-27*t);
+        c.rotate(side*.46);
+        c.globalAlpha=.58*smooth(0,.17,t-j*.083)*(1-b);
+        arc(0,0,10,white);
+        for(let k=-1;k<=1;k++)arc(k*11,-17+Math.abs(k)*5,4.6,white);
+        c.restore();
+      }
+      if(!viewer){
+        const [dx,dy]=catMotion(id,t);
+        x+=dx;
+        y+=dy;
+      }
+      break;
     case 'clock':
       arc(99, 117, 47, white);
       arc(99, 117, 47, ink, 4);
@@ -321,7 +343,11 @@ function paintStory(c, scene, t, s, viewer, still) {
   c.globalAlpha = Math.min(1, s * 4);
   const size = 339;
   y += Math.max(0, 1 - s * 2) * 54;
-  c.drawImage(viewer && s < 3.72 ? viewer.frame(s) : still, x - size / 2, y + 11, size, size);
+  if(scene==='cat' && viewer && s<3.92){
+    c.drawImage(viewer.frame(s), x - size / 2, y + 11, size, size);
+    c.globalAlpha=smooth(3.55,3.92,s);
+    if(s>3.55)c.drawImage(still,x-size/2,y+11,size,size);
+  }else c.drawImage(scene!=='cat' && viewer && s < 3.72 ? viewer.frame(s) : still, x - size / 2, y + 11, size, size);
   if (t > 0.48 && t < 0.85) {
     const r = (t - 0.48) / 0.37;
     c.globalAlpha = 1 - r;
@@ -354,6 +380,14 @@ document.addEventListener(
 );
 window.addEventListener('pagehide', stopStory);
 
+function catMotion(id,t){
+  const pulse=Math.sin(Math.PI*t)**2;
+  const beat=Math.sin(t*Math.PI*4)*pulse;
+  if([1,9,14].includes(id))return [beat*13,-36*pulse];
+  if([3,5,8,10,13].includes(id))return [-14*pulse,8*pulse];
+  if(id===15)return [0,4*beat];
+  return [6*beat,-10*pulse];
+}
 function turntable(host, person) {
   const poster = host.querySelector('img');
   const canvas = document.createElement('canvas');
@@ -411,7 +445,7 @@ function turntable(host, person) {
     .then((lib) => {
       if (dead || !host.isConnected || !dialog.open) return;
       const size = 600;
-      viewer = lib.create(person.id, size);
+      viewer = lib.create(person.id, size, !!person.breed);
       canvas.height = canvas.width = size;
       canvas.className = 'turntable';
       canvas.setAttribute('aria-hidden', 'true');

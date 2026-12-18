@@ -1,6 +1,6 @@
 async function invite(person) {
   const text = person ? `我的股市人格是「${person.name}」。“${person.quote}”` : '24 道情境题，来测测你的股格！';
-  const url = person ? `${site}cards/${number(person.id)}-classic.html` : site;
+  const url = person ? `${site}cards/${number(person.id)}-${person.breed ? 'cat' : 'classic'}.html` : site;
   if (navigator.share) {
     try {
       await navigator.share({ title: brand, text, url });
@@ -21,17 +21,17 @@ async function invite(person) {
 }
 async function poster() {
   const last = currentReport;
-  const { person: p } = currentResult;
+  const p = appearance(currentResult.person);
   try {
     const [toy, qr] = await Promise.all(
-      [`./art/${p.id}.webp`, `./cards/${number(p.id)}.svg`].map(async (src) => {
+      [portraitSrc(p), `./cards/${number(p.id)}${p.breed ? '-cat' : ''}.svg`].map(async (src) => {
         const image = new Image();
         image.src = src;
         await image.decode();
         return image;
       }),
     );
-    if (last !== currentReport || page !== 'result') return;
+    if (last !== currentReport || page !== 'result' || p.breed !== appearance(currentResult.person).breed) return;
     const canvas = document.createElement('canvas');
     canvas.width = 1080;
     canvas.height = 1440;
@@ -71,7 +71,7 @@ async function poster() {
     ctx.ellipse(540, 739, 188, 23, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.drawImage(toy, 224, 149, 632, 632);
-    text(`NO.${number(p.id)}   ·   ${p.code}   ·   经典款`, 69, 856, 35, 700, '#876b36');
+    text(`NO.${number(p.id)}   ·   ${p.code}   ·   ${edition(p)}`, 69, 856, 35, 700, '#876b36');
     text(p.name, 65, 970, 94, 700);
     text(`「${p.quote}」`, 56, 1046, 40, 400, '#52677D');
     ctx.fillStyle = '#142c4933';

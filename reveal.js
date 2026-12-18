@@ -62,14 +62,14 @@ function revealCharacter(person, { scores = [], answered, onFinish } = {}) {
       <p class="reveal-eb">股格研究所 · ${answered ? '盘后结算' : '人格档案'}</p>
       <div class="reveal-stage" aria-hidden="true">
         <canvas></canvas>
-        <img class="reveal-still" src="./art/${person.id}.webp" alt="">
+        <img class="reveal-still" src="${portraitSrc(person)}" alt="">
       </div>
       <div class="reveal-copy" aria-live="polite">
         <div class="rv-step"><p class="reveal-title">${answered ? '正在汇总本次作答' : '即将揭晓'}</p>
-          <p class="reveal-sub">${answered ? `${answered} 道情境题 · 作答已完成` : '经典款 · NO.' + number}</p></div>
+          <p class="reveal-sub">${answered ? `${answered} 道情境题 · 作答已完成` : (person.breed ? '盘中有猫' : '经典款') + ' · NO.' + number}</p></div>
         <div class="rv-step rv-analysis" hidden><p class="reveal-title">${answered ? '四维倾向' : '角色徽章点亮中'}</p>
           <div class="rv-scores">${summary || person.badge + ' · 专属徽章'}</div></div>
-        <div class="rv-step rv-name" hidden><span class="rv-no">NO.${number} · ${person.code}</span>
+        <div class="rv-step rv-name" hidden><span class="rv-no">NO.${number} · ${person.code}${person.breed ? ' · '+person.breed : ''}</span>
           <p class="reveal-title">${person.name}</p><p class="reveal-sub">「${person.quote}」 · ${person.badge}徽章</p></div>
       </div>
     </div>`;
@@ -124,7 +124,7 @@ function revealCharacter(person, { scores = [], answered, onFinish } = {}) {
         if (closed || (start && performance.now() - start > 300)) return;
         const before = performance.now();
         try {
-          viewer = lib.create(person.id, Math.min(size, 720));
+           viewer = lib.create(person.id, Math.min(size, 720), !!person.breed);
           viewer.particles(0);
         } finally {
           // Keep the seal visible during first-use shader compilation.
@@ -215,11 +215,12 @@ function revealCharacter(person, { scores = [], answered, onFinish } = {}) {
       ctx.drawImage(seal, 150, 150, 300, 300);
       ctx.restore();
     }
-    if (t >= 2.92 && t < 3.95 && viewer) {
+    if (t >= 2.92 && t < (person.breed ? 4.45 : 3.95) && viewer) {
       ctx.save();
       ctx.globalAlpha = smooth(2.92, 3.57, t);
       const yaw = viewer.yaw - 0.22 * (1 - smooth(2.6, 3.68, t));
-      ctx.drawImage(viewer.frame(4.3, yaw), 0, 0, 600, 600);
+      const poseTime = person.breed && t>3.29 ? .72+3.1*smooth(3.29,4.29,t) : 4.3;
+      ctx.drawImage(viewer.frame(poseTime, yaw), 0, 0, 600, 600);
       ctx.restore();
     }
     if (viewer && t < 3.86) {
@@ -231,7 +232,11 @@ function revealCharacter(person, { scores = [], answered, onFinish } = {}) {
       fallback ||= flatParticles(seal, still);
       fallback(ctx, t);
     }
-    still.style.opacity = viewer ? smooth(3.7, 3.94, t) : smooth(2.65, 3.44, t);
+    if(person.breed && !viewer){
+      const [x,y]=catMotion(person.id,smooth(3.14,4.48,t));
+      still.style.translate=`${x/4}% ${y/5}%`;
+    }
+    still.style.opacity = viewer ? (person.breed ? smooth(4.13,4.44,t) : smooth(3.7, 3.94, t)) : smooth(2.65, 3.44, t);
   }
   function tick(now) {
     if (closed) return;
